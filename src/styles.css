@@ -1041,7 +1041,7 @@ html, body, * {
 .inline-details-action { margin-top: 10px; }
 .media-image-details {
   position: absolute;
-  inset: auto 8px 8px;
+  inset: auto 0 0;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -1049,10 +1049,7 @@ html, body, * {
   max-height: 58%;
   padding: 12px;
   overflow: hidden;
-  border: 1px solid rgba(105, 160, 255, 0.28);
-  border-radius: 6px;
-  background: linear-gradient(0deg, rgba(5, 12, 23, 0.98) 0%, rgba(5, 12, 23, 0.9) 100%);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  background: linear-gradient(0deg, rgba(5, 12, 23, 0.86) 0%, rgba(5, 12, 23, 0.5) 58%, transparent 100%);
   pointer-events: none;
 }
 .media-image-copy { display: flex; flex: 0 1 auto; min-height: 0; flex-direction: column; overflow: hidden; }
@@ -1072,6 +1069,7 @@ html, body, * {
   overscroll-behavior: contain;
   pointer-events: auto;
   padding-right: 4px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
 }
 .media-image-action { align-self: flex-end; flex: 0 0 auto; max-width: 100%; margin-top: 0; pointer-events: auto; white-space: nowrap; }
 .channel-card {
@@ -1169,7 +1167,7 @@ html, body, * {
 
 @media (max-width: 520px) {
   .row-scroller .media-card.is-hovered { flex-basis: 280px; width: 280px; }
-  .media-image-details { inset: auto 6px 6px; gap: 7px; padding: 10px; }
+  .media-image-details { inset: auto 0 0; gap: 7px; padding: 10px; }
   .media-image-title { font-size: 13px; }
   .media-image-action { padding: 6px 8px; font-size: 10px; }
   .channel-inline-details, .channel-row-inline-details { align-items: flex-start; }
