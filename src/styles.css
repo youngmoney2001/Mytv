@@ -623,6 +623,31 @@ html, body, * {
 
 /* Fluxora / Zenix : lecture iframe et catalogues publics */
 .fluxora-media-panel { margin: 0 0 20px; padding: 15px; border: 1px solid rgba(94, 234, 212, 0.25); border-radius: var(--radius); background: rgba(94, 234, 212, 0.045); }
+
+/* Séries : saisons et épisodes complets (TMDB + Fluxora) */
+.episode-browser { margin: 0 0 20px; padding: 15px; border: 1px solid rgba(94, 234, 212, 0.25); border-radius: var(--radius); background: rgba(94, 234, 212, 0.035); }
+.episode-browser-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.episode-browser-head h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; }
+.episode-browser-head .hint { margin: 0; max-width: 60ch; }
+.episode-browser-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.episode-browser-controls .input { min-width: 110px; }
+.episode-browser-summary { margin: 0 0 10px; }
+.episode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.episode-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
+.episode-card-playable { border-color: rgba(94, 234, 212, 0.45); }
+.episode-card-unavailable { opacity: 0.65; }
+.episode-still { aspect-ratio: 16 / 9; background: var(--panel-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.episode-still img { width: 100%; height: 100%; object-fit: cover; }
+.episode-still-fallback { color: var(--muted-2); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+.episode-card-body { display: flex; flex-direction: column; gap: 5px; padding: 9px 10px 10px; }
+.episode-card-title { font-size: 12px; font-weight: 650; line-height: 1.3; }
+.episode-card-meta { font-size: 10px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.05em; }
+.episode-card-overview { margin: 0; font-size: 11px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.episode-card-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; }
+.badge-ok { border-color: rgba(94, 234, 212, 0.55); color: var(--accent-hover); }
+.badge-ko { border-color: rgba(248, 113, 113, 0.55); color: #fca5a5; }
+.spin { animation: spin 0.9s linear infinite; }
+@media (max-width: 640px) { .episode-grid { grid-template-columns: 1fr; } }
 .fluxora-panel-heading { display: flex; align-items: flex-start; gap: 10px; color: var(--live); }
 .fluxora-panel-heading > svg { margin-top: 3px; }
 .fluxora-panel-heading h3 { margin: 0 0 5px; color: var(--text); font-size: 14px; }

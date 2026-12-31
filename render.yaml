@@ -9,6 +9,12 @@
 #        - VITE_TMDB_TOKEN        (facultatif, métadonnées)
 #   3. Les profils WireGuard peuvent être fournis par variables
 #      (YAZZY_PROFILE_US_B64 / YAZZY_PROFILE_GB_B64) ou importés depuis l'interface.
+#
+# `.env` n'est jamais commité : les valeurs sont saisies dans le tableau de bord
+# (invitées par `sync: false`), ou poussées depuis ta machine avec
+#    RENDER_API_KEY=... npm run env:render -- --from .env --apply --deploy
+# Les VITE_* sont figées au moment du build : changer une valeur exige un
+# redéploiement du service statique (autoDeploy ne suffit pas).
 
 services:
   # ------------------------------------------------------------------ compagnon

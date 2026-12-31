@@ -49,6 +49,9 @@ export interface CastMember {
 
 export interface MediaDetail extends MediaItem {
   tagline: string;
+  /** Série : nombre de saisons et d’épisodes annoncés par la source de métadonnées. */
+  seasonCount?: number;
+  episodeCount?: number;
   runtime: string;
   status: string;
   cast: CastMember[];

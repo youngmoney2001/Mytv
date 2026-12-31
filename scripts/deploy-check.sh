@@ -53,6 +53,12 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
   node companion/tests/hls-relay.mjs 2>&1 | tail -n 2
   node companion/tests/streams-probe.mjs 2>&1 | tail -n 2
   ok "compagnon, HLS et sondage validés"
+
+  step "Tests du catalogue films/séries"
+  node scripts/build-media-lib.mjs >/dev/null
+  node companion/tests/media-catalog.mjs 2>&1 | tail -n 2
+  node companion/tests/render-env.mjs 2>&1 | tail -n 2
+  ok "catalogue Fluxora/TMDB et injection des variables Render validés"
 fi
 
 step "Build de production"

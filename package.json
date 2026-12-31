@@ -15,7 +15,7 @@
     "test:hls": "node companion/tests/hls-relay.mjs",
     "test:streams": "node companion/tests/streams-probe.mjs",
     "test:tunnel": "node companion/tests/smoke.mjs && node companion/tests/hls-relay.mjs && node companion/tests/streams-probe.mjs",
-    "verify:deploy": "npm run typecheck && npm run test:tunnel",
+    "verify:deploy": "npm run typecheck && npm run test:all",
     "verify:render": "node scripts/render-verify.mjs",
     "deploy:check": "bash scripts/deploy-check.sh",
     "tunnel:setup": "bash scripts/install-wireproxy.sh",
@@ -23,7 +23,12 @@
     "streams:check": "node scripts/check-streams.mjs",
     "streams:check:all": "node scripts/check-streams.mjs --limit 500 --concurrency 16",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "test:media": "node scripts/build-media-lib.mjs && node companion/tests/media-catalog.mjs",
+    "test:env": "node companion/tests/render-env.mjs",
+    "test:all": "npm run test:tunnel && npm run test:media && npm run test:env",
+    "media:check": "node scripts/check-media.mjs",
+    "env:render": "node scripts/render-env.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",

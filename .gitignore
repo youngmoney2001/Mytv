@@ -8,6 +8,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.docker.example
+!.env.production.example
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
@@ -17,3 +19,6 @@ yarn-error.log*
 
 # Binaires installés localement par scripts/install-wireproxy.sh
 .local/
+
+# Compilation temporaire des modules pour les tests (.tmp/media-lib)
+.tmp/

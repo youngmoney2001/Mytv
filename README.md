@@ -36,6 +36,20 @@ Application web de streaming et de TV construite avec React 19, Vite et TypeScri
 
 ## Configuration et lancement
 
+**Variables d'environnement.** `.env` n'est jamais commité ; seuls les modèles
+`.env.example` et `.env.production.example` le sont. En production, les valeurs sont
+saisies dans le tableau de bord Render (`sync: false` dans `render.yaml`) ou poussées
+depuis ta machine :
+
+```bash
+cp .env.production.example .env                                            # valeurs locales, ignorées par Git
+RENDER_API_KEY=rnd_xxx npm run env:render -- --from .env                # simulation (diff masqué)
+RENDER_API_KEY=rnd_xxx npm run env:render -- --from .env --apply --deploy
+```
+
+Les `VITE_*` sont figées au build : après un changement, il faut redéployer le service
+statique. Détails et checklist : [`docs/production.md`](docs/production.md).
+
 1. Installer les dépendances :
 
    ```bash
@@ -145,6 +159,7 @@ Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisse
 - La section **Vidéos libres** utilise l’API Advanced Search et les métadonnées d’Internet Archive. Elle ne retourne un élément lisible que si un fichier MP4/M4V/WebM public et une licence Creative Commons ou domaine public sont présents.
 - Les titres TMDB n’ont pas nécessairement de version libre correspondante. La recherche Archive peut ne rien trouver ; ce n’est pas une erreur TMDB.
 - Fluxora/Zenix fonctionne par iframe externe. Au clic sur un film, Yazzy TV ouvre directement Fluxora dans un nouvel onglet ; un lien **Onglet** reste disponible dans la fiche et le player. Internet Archive n’est affiché qu’en secours si Fluxora confirme son indisponibilité. Il ne fournit pas d’URL de téléchargement direct dans Yazzy TV ; la disponibilité et les sources peuvent changer. Une entrée de catalogue ou une annonce n’est pas une preuve de lecture. Le client réessaie une vérification après HTTP 202, sans considérer `null` comme une absence. Les publicités du service externe ne peuvent pas être bloquées de façon fiable sans risquer de bloquer la lecture.
+- **Films et séries** : la fiche est complète (TMDB) et la lecture passe par le lecteur Fluxora. Une série affiche ses saisons et ses épisodes (`EpisodeBrowser`) et chaque « Lire » transmet `season`/`episode` ; la disponibilité VF/VO est vérifiée épisode par épisode, et un épisode confirmé indisponible ne peut pas être lancé. Une entrée de catalogue reste une annonce : `npm run media:check` mesure ce qui est réellement lisible depuis ta connexion.
 - Les flux IPTV publics peuvent être géoblockés, interrompus ou indisponibles. Leur présence dans un catalogue ne garantit pas la lecture dans ton pays.
 - Un serveur de flux, une playlist, Fluxora ou Archive doit être accessible depuis le navigateur et autoriser les requêtes nécessaires.
 - Les flux HLS en direct ne sont pas enregistrés par cette interface. Les téléchargements de fichiers directs dépendent des droits et des restrictions CORS du fournisseur.

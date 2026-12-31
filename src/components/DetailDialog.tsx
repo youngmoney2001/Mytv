@@ -16,6 +16,7 @@ import { clientFrom } from '../lib/xtream';
 import { isHls, mediaKey } from '../lib/utils';
 import { MediaRow, Spinner } from './Cards';
 import { FluxoraMediaPlayer } from './FluxoraMediaPlayer';
+import { EpisodeBrowser } from './EpisodeBrowser';
 
 function similarity(a: string, b: string): number {
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9àâäéèêëîïôöùûüç]+/gi, ' ').trim();
@@ -230,12 +231,11 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
           ) : null}
 
           {!isSource && current.id > 0 ? (
-            <FluxoraMediaPlayer
-              key={currentKey}
-              item={current}
-              autoPlay={false}
-              onPlay={onClose}
-            />
+            current.type === 'tv'
+              // Série : saisons et épisodes complets (TMDB + Fluxora), avec
+              // vérification de disponibilité avant de promettre la lecture.
+              ? <EpisodeBrowser key={`${current.id}:episodes`} item={current} onPlay={onClose} />
+              : <FluxoraMediaPlayer key={currentKey} item={current} autoPlay={false} onPlay={onClose} />
           ) : null}
 
           {error ? <div className="banner error"><FaExclamationTriangle /><div>{error}</div></div> : null}
@@ -280,6 +280,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
                         {detail?.year || current.year ? <span>{detail?.year || current.year}</span> : null}
                         {detail?.rating || current.rating ? <span className="rating"><FaStar /> {(detail?.rating || current.rating).toFixed(1)}</span> : null}
                         {detail?.runtime ? <span>{detail.runtime}</span> : null}
+                        {detail?.seasonCount ? <span>{detail.seasonCount} saison{detail.seasonCount > 1 ? 's' : ''} · {detail.episodeCount ?? '?'} épisode{(detail.episodeCount ?? 0) > 1 ? 's' : ''}</span> : null}
                         {(detail?.genres.length ? detail.genres : current.genres).slice(0, 4).map((genre) => <span key={genre} className="genre-chip">{genre}</span>)}
                       </div>
                     </div>
