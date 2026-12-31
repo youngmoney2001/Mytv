@@ -1,20 +1,25 @@
 #!/usr/bin/env node
 /**
- * Compagnon local de Yazzy TV.
+ * Compagnon local (ou hébergé) de Yazzy TV.
  *
- * Rôle : permettre à l'application (page web, sans accès système) de piloter
- * Wireproxy et de router ses flux vers une sortie américaine.
+ * Rôle : permettre à l'application web, sans accès système, de piloter
+ * Wireproxy et de router ses flux vers une sortie américaine ou britannique.
  *
- *   GET  /status                état du binaire, du processus et des ports
- *   POST /config                enregistre wg.conf + wireproxy.conf puis `wireproxy -n`
- *   POST /start                 valide puis démarre Wireproxy (proxy HTTP + SOCKS5)
- *   POST /stop                  arrêt propre (SIGTERM)
- *   GET  /health                /readyz et /metrics de Wireproxy
- *   GET  /exit                  IP et pays de sortie du tunnel (vérifie « US »)
- *   GET  /proxy?url=<url>       relais d'un flux via le tunnel SOCKS5
+ *   GET    /companion/status              état du binaire, du processus, des profils
+ *   GET    /companion/profiles            liste des profils WireGuard (sans secret)
+ *   POST   /companion/profiles            { name, country, wgQuick, activate }
+ *   POST   /companion/profiles/activate   { id } → bascule US / UK
+ *   POST   /companion/profiles/delete     { id }
+ *   POST   /companion/config              réglages proxy (+ profil éventuel) + `wireproxy -n`
+ *   POST   /companion/start               démarre Wireproxy avec le profil actif
+ *   POST   /companion/stop                arrêt propre (SIGTERM)
+ *   GET    /companion/health              /readyz + résumé /metrics
+ *   GET    /companion/exit                IP et pays de sortie du tunnel
+ *   GET    /companion/proxy?url=<url>     relais d'un flux via SOCKS5
  *
- * Le serveur n'écoute que sur 127.0.0.1 et n'accepte que les origines locales
- * (ou celles listées dans YAZZY_COMPANION_ALLOWED_ORIGINS).
+ * Sécurité : `YAZZY_COMPANION_TOKEN` protège toutes les routes (en-tête
+ * `x-yazzy-token`). En local, l'écoute reste sur 127.0.0.1 et les origines
+ * distantes sont refusées.
  */
 
 import http from 'node:http';
@@ -26,16 +31,20 @@ import { URL } from 'node:url';
 
 import {
   buildWireproxyConfig,
-  inspectWgQuick,
   maskSecrets,
   ConfigError,
   DEFAULT_PORTS,
 } from './lib/config.mjs';
+import { ProfileStore } from './lib/profiles.mjs';
 import { relayUrl, fetchJsonViaProxy } from './lib/proxy.mjs';
-import { WireproxyManager, waitForPort } from './lib/process.mjs';
+import { WireproxyManager } from './lib/process.mjs';
 
-const PORT = Number(process.env.YAZZY_COMPANION_PORT || 8787);
+// Render (et la plupart des PaaS) impose le port via $PORT et une écoute 0.0.0.0.
+const PORT = Number(process.env.PORT || process.env.YAZZY_COMPANION_PORT || 8787);
 const HOST = process.env.YAZZY_COMPANION_HOST || '127.0.0.1';
+const TOKEN = (process.env.YAZZY_COMPANION_TOKEN || '').trim();
+const AUTOSTART = /^(1|true|yes|on)$/i.test(process.env.YAZZY_AUTOSTART || '');
+// Répertoire de travail : `YAZZY_COMPANION_HOME` (Render) sinon ~/.config/yazzy-wireproxy.
 const HOME = process.env.YAZZY_COMPANION_HOME
   || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'yazzy-wireproxy');
 const CONFIG_PATH = path.join(HOME, 'wireproxy.conf');
@@ -44,6 +53,7 @@ const SETTINGS_PATH = path.join(HOME, 'settings.json');
 const MAX_BODY = 512 * 1024;
 
 const manager = new WireproxyManager();
+const store = new ProfileStore(HOME);
 
 const settings = {
   httpPort: DEFAULT_PORTS.http,
@@ -104,7 +114,7 @@ const ALLOWED_ORIGINS = (process.env.YAZZY_COMPANION_ALLOWED_ORIGINS || '')
   .filter(Boolean);
 
 function originAllowed(origin) {
-  if (!origin) return true; // requêtes locales / curl / proxy Vite
+  if (!origin) return true; // requêtes locales / curl / relais Vite
   let url;
   try {
     url = new URL(origin);
@@ -119,6 +129,18 @@ function originAllowed(origin) {
   });
 }
 
+function tokenAccepted(req, url) {
+  if (!TOKEN) return true;
+  const header = String(req.headers['x-yazzy-token'] || '');
+  const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  // Le relais accepte aussi `?token=` : une balise <video src> ne peut pas
+  // porter d'en-tête personnalisé. Le jeton n'est jamais une clé WireGuard.
+  const fromQuery = url?.pathname.replace(/^\/companion(?=\/|$)/, '') === '/proxy'
+    ? String(url.searchParams.get('token') || '')
+    : '';
+  return header === TOKEN || bearer === TOKEN || fromQuery === TOKEN;
+}
+
 function applyCors(req, res) {
   const origin = req.headers.origin;
   if (origin && originAllowed(origin)) {
@@ -128,9 +150,12 @@ function applyCors(req, res) {
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
   res.setHeader(
     'access-control-allow-headers',
-    'content-type, range, if-range, x-yazzy-companion',
+    'content-type, range, if-range, x-yazzy-companion, x-yazzy-token, authorization',
   );
-  res.setHeader('access-control-expose-headers', 'content-length, content-range, accept-ranges, content-type, x-yazzy-tunnel');
+  res.setHeader(
+    'access-control-expose-headers',
+    'content-length, content-range, accept-ranges, content-type, x-yazzy-tunnel',
+  );
   res.setHeader('access-control-max-age', '600');
 }
 
@@ -197,6 +222,7 @@ async function measureExit(force = false) {
         city: data.city || '',
         org: data.org || data.org_name || '',
         us: country === 'US',
+        uk: country === 'GB',
         checkedAt: new Date().toISOString(),
         endpoint,
       };
@@ -211,20 +237,21 @@ async function measureExit(force = false) {
     country: '',
     countryName: '',
     us: false,
+    uk: false,
     checkedAt: new Date().toISOString(),
     error: `Vérification impossible : ${lastError}. Le tunnel est peut-être encore en cours d’établissement.`,
   };
 }
 
-/* ---------------------------------------------------------- config writing  */
+/* ---------------------------------------------------------- config du proxy */
 
-function normalisePayload(payload = {}) {
+function normaliseSettings(payload = {}) {
   const next = {
     httpPort: Number(payload.httpPort ?? settings.httpPort),
     socks5Port: Number(payload.socks5Port ?? settings.socks5Port),
     healthPort: Number(payload.healthPort ?? settings.healthPort),
-    fullTunnel: payload.fullTunnel !== false,
-    tunnelDomains: Array.isArray(payload.tunnelDomains) ? payload.tunnelDomains : [],
+    fullTunnel: payload.fullTunnel === undefined ? settings.fullTunnel : payload.fullTunnel !== false,
+    tunnelDomains: Array.isArray(payload.tunnelDomains) ? payload.tunnelDomains : settings.tunnelDomains,
     username: String(payload.username ?? settings.username ?? '').trim(),
     logDomains: Boolean(payload.logDomains ?? settings.logDomains),
     resolveStrategy: payload.resolveStrategy ?? settings.resolveStrategy ?? 'auto',
@@ -238,26 +265,21 @@ function normalisePayload(payload = {}) {
 }
 
 /**
- * Écrit wg.conf + wireproxy.conf et lance `wireproxy -n`.
- * Le mot de passe du proxy n'est jamais renvoyé à l'interface.
+ * Écrit `wireproxy.conf` pour le profil actif et lance `wireproxy -n`.
+ * Un changement de profil impose un redémarrage : on arrête le tunnel.
  */
-async function writeAndValidate(payload) {
+async function writeAndValidate(payload = {}, { restartIfRunning = true } = {}) {
   await ensureHome();
-  const next = normalisePayload(payload);
-
-  if (payload.wgQuick !== undefined && String(payload.wgQuick).trim()) {
-    const inspected = inspectWgQuick(payload.wgQuick);
-    await fsp.writeFile(WG_PATH, inspected.raw, { mode: 0o600 });
-    if (payload.fullTunnel === undefined) next.fullTunnel = inspected.fullTunnel;
-    if (manager.child) {
-      // La config WireGuard ne peut pas être rechargée à chaud : on arrête.
-      await manager.stop();
-    }
-  } else if (!fs.existsSync(WG_PATH)) {
-    throw new ConfigError('Aucune configuration WireGuard enregistrée : colle ton fichier .conf (ProtonVPN, Mullvad, serveur personnel…).');
+  const profile = store.active;
+  if (!profile) {
+    throw new ConfigError('Aucun profil WireGuard : ajoute un profil États-Unis ou Royaume-Uni.');
   }
 
-  const built = buildWireproxyConfig(next);
+  const next = normaliseSettings(payload);
+  const built = buildWireproxyConfig({
+    ...next,
+    wgConfigPath: store.filePath(profile.id),
+  });
   await fsp.writeFile(CONFIG_PATH, built.text, { mode: 0o600 });
 
   Object.assign(settings, {
@@ -273,8 +295,19 @@ async function writeAndValidate(payload) {
   });
   await saveSettings();
 
+  const wasRunning = manager.running;
+  if (wasRunning && restartIfRunning) await manager.stop();
+
   if (!(await manager.detect())) {
-    return { ok: true, validated: false, output: '', warning: manager.lastError, ports: portsFromSettings() };
+    return {
+      ok: true,
+      validated: false,
+      output: '',
+      warning: manager.lastError,
+      ports: portsFromSettings(),
+      profile: publicProfile(profile),
+      restarted: false,
+    };
   }
   const result = await manager.validate(CONFIG_PATH);
   return {
@@ -283,27 +316,68 @@ async function writeAndValidate(payload) {
     output: result.output,
     ports: portsFromSettings(),
     fullTunnel: built.fullTunnel,
+    profile: publicProfile(profile),
+    restarted: false,
+    wasRunning,
   };
+}
+
+function publicProfile(profile) {
+  if (!profile) return null;
+  return {
+    id: profile.id,
+    name: profile.name,
+    country: profile.country,
+    endpoint: profile.endpoint,
+    fullTunnel: profile.fullTunnel,
+  };
+}
+
+async function activateProfile(id, payload = {}) {
+  const profile = await store.activate(id);
+  const result = await writeAndValidate(payload);
+  if (!result.ok) {
+    throw new ConfigError(`Profil activé mais configuration refusée par Wireproxy : ${maskSecrets(result.output || '')}`);
+  }
+  let started = false;
+  if (payload.restart !== false && (await manager.detect())) {
+    await manager.start({
+      configPath: CONFIG_PATH,
+      healthPort: settings.healthPort,
+      waitPorts: [settings.httpPort, settings.socks5Port],
+    });
+    started = true;
+  }
+  return { profile: publicProfile(profile), started, ports: portsFromSettings() };
 }
 
 /* ------------------------------------------------------------------ routes  */
 
 async function statusPayload() {
   await manager.detect();
-  const hasConfig = fs.existsSync(CONFIG_PATH);
-  let version = manager.version;
+  const active = store.active;
   return {
-    companion: { ok: true, version: '0.1.0', home: HOME, pid: process.pid },
+    companion: {
+      ok: true,
+      version: '0.2.0',
+      home: HOME,
+      pid: process.pid,
+      autostart: AUTOSTART,
+      tokenRequired: Boolean(TOKEN),
+      exposed: HOST !== '127.0.0.1',
+    },
     wireproxy: {
       installed: manager.installed,
-      version,
+      version: manager.version,
       bin: manager.bin,
       running: manager.running,
       pid: manager.child?.pid ?? null,
       lastError: manager.lastError,
       logs: manager.logs.slice(-10),
     },
-    config: { exists: hasConfig, wgExists: fs.existsSync(WG_PATH), path: CONFIG_PATH },
+    config: { exists: fs.existsSync(CONFIG_PATH), wgExists: fs.existsSync(WG_PATH), path: CONFIG_PATH },
+    profiles: store.list(),
+    activeProfile: publicProfile(active),
     settings: {
       httpPort: settings.httpPort,
       socks5Port: settings.socks5Port,
@@ -316,7 +390,7 @@ async function statusPayload() {
     },
     ports: portsFromSettings(),
     exit: manager.running ? exitCache.value : null,
-    ready: Boolean(manager.installed && hasConfig),
+    ready: Boolean(manager.installed && active),
   };
 }
 
@@ -366,6 +440,18 @@ async function handle(req, res) {
     json(res, 403, { error: 'Origine non autorisée pour le compagnon Yazzy TV.' });
     return;
   }
+  // Sonde publique (health check Render) : aucune donnée sensible.
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/ping') {
+    json(res, 200, { ok: true, service: 'yazzy-companion', wireproxy: manager.installed === true, running: manager.running });
+    return;
+  }
+  if (!tokenAccepted(req, url)) {
+    json(res, 401, {
+      error: 'Jeton du compagnon manquant ou invalide (en-tête x-yazzy-token).',
+      hint: 'Renseigne VITE_COMPANION_TOKEN avec la valeur de YAZZY_COMPANION_TOKEN.',
+    });
+    return;
+  }
   // Barrière anti-CSRF : un formulaire HTML simple ne peut pas envoyer cet en-tête.
   if (req.method === 'POST' && req.headers['x-yazzy-companion'] !== '1') {
     json(res, 400, { error: 'En-tête x-yazzy-companion manquant.' });
@@ -375,6 +461,73 @@ async function handle(req, res) {
   try {
     if (req.method === 'GET' && (pathname === '/' || pathname === '/status')) {
       json(res, 200, await statusPayload());
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/profiles') {
+      json(res, 200, { profiles: store.list(), active: store.index.active });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/profiles') {
+      const payload = await readBody(req);
+      const profile = await store.upsert({
+        id: payload.id,
+        name: payload.name,
+        country: payload.country,
+        wgQuick: payload.wgQuick,
+      });
+      const shouldActivate = payload.activate !== false || !store.index.active;
+      let result = { profile: publicProfile(profile), started: false, ports: portsFromSettings() };
+      if (shouldActivate) {
+        result = await activateProfile(profile.id, {
+          ...payload,
+          restart: manager.running ? payload.restart !== false : false,
+        });
+      }
+      json(res, 200, {
+        ...result,
+        message: shouldActivate
+          ? `Profil « ${profile.name} » enregistré et activé.`
+          : `Profil « ${profile.name} » enregistré.`,
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/profiles/activate') {
+      const payload = await readBody(req);
+      if (!payload.id) {
+        json(res, 422, { error: 'Identifiant de profil manquant.' });
+        return;
+      }
+      const result = await activateProfile(String(payload.id), {
+        ...settings,
+        restart: manager.running,
+      });
+      const exit = manager.running ? await measureExit(true) : null;
+      json(res, 200, {
+        ...result,
+        exit,
+        message: `Profil « ${payload.id} » activé${result.started ? ' et tunnel relancé' : ''}.`,
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/profiles/delete') {
+      const payload = await readBody(req);
+      if (!payload.id) {
+        json(res, 422, { error: 'Identifiant de profil manquant.' });
+        return;
+      }
+      const wasActive = store.index.active === payload.id;
+      if (wasActive && manager.running) await manager.stop();
+      const result = await store.remove(String(payload.id));
+      if (store.active) await writeAndValidate(settings, { restartIfRunning: false });
+      json(res, 200, {
+        ...result,
+        activeProfile: publicProfile(store.active),
+        message: 'Profil supprimé.',
+      });
       return;
     }
 
@@ -393,12 +546,22 @@ async function handle(req, res) {
         json(res, 409, { error: 'Le tunnel n’est pas démarré.', exit: null });
         return;
       }
-      json(res, exit.us ? 200 : 200, exit);
+      json(res, 200, exit);
       return;
     }
 
     if (req.method === 'POST' && pathname === '/config') {
       const payload = await readBody(req);
+      // Compatibilité : `wgQuick` dans /config crée (ou met à jour) un profil.
+      if (payload.wgQuick !== undefined && String(payload.wgQuick).trim()) {
+        const profile = await store.upsert({
+          id: payload.profileId,
+          name: payload.name || store.active?.name || 'Profil principal',
+          country: payload.country || store.active?.country || 'US',
+          wgQuick: payload.wgQuick,
+        });
+        await store.activate(profile.id);
+      }
       const result = await writeAndValidate(payload);
       json(res, result.ok ? 200 : 422, {
         ...result,
@@ -411,8 +574,17 @@ async function handle(req, res) {
 
     if (req.method === 'POST' && pathname === '/start') {
       const payload = await readBody(req);
+      if (payload.wgQuick !== undefined && String(payload.wgQuick).trim()) {
+        const profile = await store.upsert({
+          id: payload.profileId,
+          name: payload.name || store.active?.name || 'Profil principal',
+          country: payload.country || store.active?.country || 'US',
+          wgQuick: payload.wgQuick,
+        });
+        await store.activate(profile.id);
+      }
       if (payload && Object.keys(payload).length) {
-        const saved = await writeAndValidate(payload);
+        const saved = await writeAndValidate(payload, { restartIfRunning: false });
         if (!saved.ok) {
           json(res, 422, { ...saved, message: `Configuration invalide : ${maskSecrets(saved.output || '')}` });
           return;
@@ -421,13 +593,16 @@ async function handle(req, res) {
       if (!(await manager.detect())) {
         json(res, 503, {
           error: manager.lastError,
-          hint: 'Installe Wireproxy (go install github.com/windtf/wireproxy/cmd/wireproxy@v1.1.3 ou binaire des releases) puis réessaie.',
+          hint: 'Installe Wireproxy (scripts/install-wireproxy.sh, go install …@v1.1.3 ou binaire des releases) puis réessaie.',
         });
         return;
       }
-      if (!fs.existsSync(CONFIG_PATH)) {
-        json(res, 409, { error: 'Aucune configuration enregistrée : enregistre d’abord ta configuration WireGuard.' });
+      if (!store.active) {
+        json(res, 409, { error: 'Aucun profil WireGuard actif : ajoute un serveur américain ou britannique.' });
         return;
+      }
+      if (!fs.existsSync(CONFIG_PATH)) {
+        await writeAndValidate({}, { restartIfRunning: false });
       }
       const validation = await manager.validate(CONFIG_PATH);
       if (!validation.ok) {
@@ -443,12 +618,15 @@ async function handle(req, res) {
       json(res, 200, {
         started: true,
         ports: portsFromSettings(),
+        profile: publicProfile(store.active),
         exit,
         message: exit?.us
           ? 'Tunnel actif : la sortie est bien aux États-Unis.'
-          : exit?.country
-            ? `Tunnel actif, mais la sortie est localisée en ${exit.countryName || exit.country} (${exit.country}).`
-            : 'Tunnel actif. Vérification de la sortie en cours…',
+          : exit?.uk
+            ? 'Tunnel actif : la sortie est au Royaume-Uni.'
+            : exit?.country
+              ? `Tunnel actif, mais la sortie est localisée en ${exit.countryName || exit.country} (${exit.country}).`
+              : 'Tunnel actif. Vérification de la sortie en cours…',
       });
       return;
     }
@@ -503,6 +681,38 @@ async function handle(req, res) {
 
 await ensureHome();
 await loadSettings();
+await store.load();
+/**
+ * Amorçage des profils depuis l'environnement, pratique sur les hébergeurs sans
+ * disque persistant : YAZZY_PROFILE_US / YAZZY_PROFILE_GB (contenu wg-quick,
+ * avec \n littéraux) ou YAZZY_PROFILE_US_B64 / YAZZY_PROFILE_GB_B64.
+ */
+async function seedProfilesFromEnv() {
+  if (store.list().length) return [];
+  const added = [];
+  for (const code of ['US', 'GB']) {
+    const raw = process.env[`YAZZY_PROFILE_${code}_B64`]
+      ? Buffer.from(process.env[`YAZZY_PROFILE_${code}_B64`], 'base64').toString('utf8')
+      : (process.env[`YAZZY_PROFILE_${code}`] || '').replace(/\\n/g, '\n');
+    if (!raw.trim()) continue;
+    try {
+      const profile = await store.upsert({
+        name: process.env[`YAZZY_PROFILE_${code}_NAME`] || `Serveur ${code}`,
+        country: code,
+        wgQuick: raw,
+      });
+      added.push(profile);
+    } catch (error) {
+      console.warn(`Profil ${code} ignoré depuis l'environnement : ${error.message}`);
+    }
+  }
+  if (added.length) await store.activate((store.index.active || added[0].id));
+  return added;
+}
+
+await seedProfilesFromEnv();
+const migrated = await store.migrateLegacy(WG_PATH);
+if (migrated) console.log(`Profil migré depuis wg.conf : ${migrated.name} (${migrated.id})`);
 
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
@@ -520,6 +730,24 @@ server.listen(PORT, HOST, async () => {
       ? `Wireproxy détecté : ${manager.version || manager.bin}`
       : `Wireproxy non trouvé (${manager.bin}). L’interface restera en mode configuration.`,
   );
+  if (TOKEN) console.log('Jeton du compagnon : activé (x-yazzy-token).');
+  else if (HOST !== '127.0.0.1') console.warn('⚠️  Écoute réseau sans YAZZY_COMPANION_TOKEN : compagnon exposé.');
+
+  if (AUTOSTART && store.active && manager.installed) {
+    try {
+      const built = await writeAndValidate(settings, { restartIfRunning: false });
+      if (!built.ok) throw new Error(built.output || 'configuration refusée');
+      await manager.start({
+        configPath: CONFIG_PATH,
+        healthPort: settings.healthPort,
+        waitPorts: [settings.httpPort, settings.socks5Port],
+      });
+      const exit = await measureExit(true);
+      console.log(`Auto-démarrage : tunnel actif (${store.active.name}, sortie ${exit?.country || 'inconnue'}).`);
+    } catch (error) {
+      console.warn(`Auto-démarrage impossible : ${error.message}`);
+    }
+  }
 });
 
 const shutdown = async () => {

@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FaCheck, FaExclamationTriangle, FaGlobeAmericas, FaPlay, FaShieldAlt, FaStop, FaSyncAlt,
+  FaCheck, FaExchangeAlt, FaExclamationTriangle, FaGlobeAmericas, FaPlay, FaPlus, FaShieldAlt, FaStop, FaSyncAlt, FaTrash,
 } from 'react-icons/fa';
 import { useStore } from '../lib/store';
 import { countryName } from '../lib/utils';
 import {
+  activateProfile,
   checkTunnelExit,
   companionBase,
+  companionHasToken,
+  createProfile,
+  deleteProfile,
   refreshTunnel,
   saveTunnelConfig,
   setTunnelActive,
@@ -15,6 +19,7 @@ import {
   tunnelScopeLabel,
   type TunnelConfigInput,
   type TunnelExit,
+  type TunnelProfile,
   type TunnelStatus,
 } from '../lib/tunnel';
 import { Button } from '@/components/ui/button';
@@ -22,7 +27,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type Busy = '' | 'save' | 'start' | 'stop' | 'exit' | 'status';
+type Busy = '' | 'save' | 'start' | 'stop' | 'exit' | 'status' | 'profile' | 'switch';
 
 const PLACEHOLDER = `[Interface]
 Address = 10.2.0.2/32
@@ -35,6 +40,20 @@ Endpoint = us1.mon-fournisseur-vpn.example:51820
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25`;
 
+const COUNTRIES = [
+  { code: 'US', label: '🇺🇸 États-Unis' },
+  { code: 'GB', label: '🇬🇧 Royaume-Uni' },
+  { code: 'CA', label: '🇨🇦 Canada' },
+  { code: 'DE', label: '🇩🇪 Allemagne' },
+  { code: 'FR', label: '🇫🇷 France' },
+  { code: 'NL', label: '🇳🇱 Pays-Bas' },
+];
+
+function countryFlag(code: string): string {
+  const map: Record<string, string> = { US: '🇺🇸', GB: '🇬🇧', CA: '🇨🇦', DE: '🇩🇪', FR: '🇫🇷', NL: '🇳🇱' };
+  return map[code] ?? '🌍';
+}
+
 export function TunnelCard() {
   const {
     tunnel, saveTunnel, tunnelRunning, setTunnelRunning, tunnelExit, setTunnelExit, notify,
@@ -46,6 +65,8 @@ export function TunnelCard() {
   const [output, setOutput] = useState('');
   const [error, setError] = useState('');
   const [wgQuick, setWgQuick] = useState('');
+  const [profileName, setProfileName] = useState('');
+  const [profileCountry, setProfileCountry] = useState(tunnel.preferredCountry);
   const [password, setPassword] = useState('');
   const [domainText, setDomainText] = useState(tunnel.tunnelDomains.join('\n'));
   const [httpPort, setHttpPort] = useState(String(tunnel.httpPort));
@@ -53,6 +74,9 @@ export function TunnelCard() {
   const [healthPort, setHealthPort] = useState(String(tunnel.healthPort));
   const [username, setUsername] = useState(tunnel.username);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const profiles: TunnelProfile[] = status?.profiles ?? [];
+  const activeProfile = status?.activeProfile ?? null;
 
   const loadStatus = async (silent = false) => {
     if (!silent) setBusy('status');
@@ -69,7 +93,6 @@ export function TunnelCard() {
         setUsername(next.settings.username);
         if (next.settings.tunnelDomains?.length) setDomainText(next.settings.tunnelDomains.join('\n'));
       }
-      if (!silent && !next) setReachable(false);
     } catch (cause) {
       setReachable(false);
       if (!silent) setError(cause instanceof Error ? cause.message : String(cause));
@@ -83,8 +106,7 @@ export function TunnelCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const payload = useMemo<TunnelConfigInput>(() => ({
-    wgQuick: wgQuick.trim() || undefined,
+  const settingsPayload = useMemo<TunnelConfigInput>(() => ({
     httpPort: Number(httpPort),
     socks5Port: Number(socksPort),
     healthPort: Number(healthPort),
@@ -95,7 +117,7 @@ export function TunnelCard() {
     username: username.trim(),
     password: password || undefined,
     logDomains: !tunnel.fullTunnel,
-  }), [wgQuick, httpPort, socksPort, healthPort, tunnel.fullTunnel, domainText, username, password]);
+  }), [httpPort, socksPort, healthPort, tunnel.fullTunnel, domainText, username, password]);
 
   const persistPorts = () => {
     saveTunnel({
@@ -108,18 +130,95 @@ export function TunnelCard() {
     });
   };
 
+  const handleAddProfile = async () => {
+    setBusy('profile');
+    setError('');
+    setOutput('');
+    try {
+      persistPorts();
+      const result = await createProfile({
+        name: profileName.trim() || `Serveur ${profileCountry}`,
+        country: profileCountry,
+        wgQuick,
+        activate: true,
+      });
+      setOutput(result.output ?? '');
+      setWgQuick('');
+      setProfileName('');
+      setPassword('');
+      notify(result.message || 'Profil enregistré et activé.');
+      await loadStatus(true);
+      if (tunnelRunning) {
+        setTunnelRunning(true);
+        setTunnelActive(true);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleActivate = async (target: TunnelProfile) => {
+    setBusy('switch');
+    setError('');
+    try {
+      const wasRunning = tunnelRunning;
+      const result = await activateProfile(target.id);
+      const preferred = target.country === 'GB' ? 'GB' : target.country === 'US' ? 'US' : tunnel.preferredCountry;
+      saveTunnel({ ...tunnel, preferredCountry: preferred, enabled: true });
+      setTunnelActive(true);
+      if (result.exit) setTunnelExit(result.exit);
+      const label = target.country === 'US' ? '🇺🇸 États-Unis' : target.country === 'GB' ? '🇬🇧 Royaume-Uni' : countryFlag(target.country);
+      notify(`${label} : profil « ${target.name} » actif${wasRunning ? ', tunnel relancé' : ''}.`);
+      await loadStatus(true);
+      setTunnelRunning(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleSwitch = async (country: 'US' | 'GB') => {
+    const target = profiles.find((profile) => profile.country === country);
+    if (!target) {
+      setError(
+        country === 'US'
+          ? 'Aucun profil américain enregistré : ajoute un serveur WireGuard situé aux États-Unis.'
+          : 'Aucun profil britannique enregistré : ajoute un serveur WireGuard situé au Royaume-Uni.',
+      );
+      return;
+    }
+    await handleActivate(target);
+  };
+
+  const handleDeleteProfile = async (profile: TunnelProfile) => {
+    setBusy('profile');
+    setError('');
+    try {
+      const result = await deleteProfile(profile.id);
+      notify(`Profil « ${profile.name} » supprimé.`);
+      if (result.activeProfile) setTunnelExit(null);
+      await loadStatus(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy('');
+    }
+  };
+
   const handleSave = async () => {
     setBusy('save');
     setError('');
     setOutput('');
     try {
       persistPorts();
-      const result = await saveTunnelConfig(payload);
+      const result = await saveTunnelConfig(settingsPayload);
       setOutput(result.output || '');
       if (result.ok) {
-        notify('Configuration WireGuard enregistrée et validée par Wireproxy.');
+        notify('Réglages du proxy enregistrés et validés par Wireproxy.');
         setPassword('');
-        setWgQuick('');
       } else {
         setError(result.message || 'Configuration refusée par Wireproxy.');
       }
@@ -137,16 +236,15 @@ export function TunnelCard() {
     setOutput('');
     try {
       persistPorts();
-      const result = await startTunnel(payload);
+      const result = await startTunnel(settingsPayload);
       setTunnelRunning(true);
       setPassword('');
-      setWgQuick('');
       if (result.exit) {
         setTunnelExit(result.exit);
-        if (tunnel.requireUs && !result.exit.us) {
+        if (tunnel.requireUs && !result.exit.us && !result.exit.error) {
           setError(
             `Le tunnel fonctionne, mais la sortie est en ${result.exit.countryName || result.exit.country || 'pays inconnu'}. `
-            + 'Choisis un serveur américain dans ta configuration WireGuard.',
+            + 'Bascule sur un profil américain.',
           );
         }
       }
@@ -188,7 +286,8 @@ export function TunnelCard() {
       setTunnelExit(exit);
       if (exit.error) setError(exit.error);
       else if (exit.us) notify('Sortie confirmée : États-Unis.');
-      else setError(`Sortie actuelle : ${exit.countryName || exit.country} (${exit.country || '—'}). Ce n’est pas les États-Unis.`);
+      else if (exit.uk) notify('Sortie confirmée : Royaume-Uni.');
+      else setError(`Sortie actuelle : ${exit.countryName || exit.country} (${exit.country || '—'}).`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -200,7 +299,8 @@ export function TunnelCard() {
     if (!file) return;
     try {
       setWgQuick(await file.text());
-      notify(`Fichier « ${file.name} » chargé : vérifie-le puis démarre le tunnel.`);
+      if (!profileName) setProfileName(file.name.replace(/\.(conf|txt)$/i, ''));
+      notify(`Fichier « ${file.name} » chargé : vérifie le pays puis ajoute le profil.`);
     } catch {
       setError('Impossible de lire ce fichier.');
     }
@@ -208,8 +308,7 @@ export function TunnelCard() {
 
   const exitLabel = useMemo(() => {
     const exit: TunnelExit | null = tunnelExit;
-    if (!exit) return '';
-    if (exit.error) return 'Sortie non vérifiée';
+    if (!exit || exit.error) return '';
     const name = exit.countryName || countryName(exit.country) || exit.country || 'inconnue';
     return `${name}${exit.ip ? ` · ${exit.ip}` : ''}`;
   }, [tunnelExit]);
@@ -228,29 +327,118 @@ export function TunnelCard() {
 
   return (
     <Card className="card-box tunnel-settings shadow-none">
-      <h3><FaGlobeAmericas className="title-icon" /> Tunnel États-Unis (Wireproxy)</h3>
+      <h3><FaGlobeAmericas className="title-icon" /> Tunnel multi-serveurs (Wireproxy)</h3>
       <p className="hint">
-        Le compagnon local lance Wireproxy et fait sortir les flux Yazzy TV par un serveur WireGuard américain.
-        L’interface, elle, reste servie depuis ce navigateur : seuls les flux vidéo, les playlists et l’API Xtream passent par le tunnel.
+        Le compagnon Yazzy TV lance Wireproxy et fait sortir les flux par un serveur WireGuard
+        américain ou britannique. Garde plusieurs profils et bascule d’un pays à l’autre sans
+        quitter l’application : playlists, API Xtream et segments HLS suivent le profil actif.
       </p>
 
       <div className={`inline-note tunnel-state tunnel-state-${state}`}>
         {state === 'absent' ? <FaExclamationTriangle /> : state === 'actif' ? <FaCheck /> : <FaShieldAlt />}
         <span>
           {state === 'absent'
-            ? <>Compagnon injoignable sur <code>{companionBase()}</code>. Lance <code>npm run companion</code> sur cet ordinateur.</>
+            ? <>Compagnon injoignable sur <code>{companionBase()}</code>. Lance <code>npm run companion</code> ou vérifie <code>VITE_COMPANION_URL</code>.</>
             : state === 'pret'
-              ? 'Compagnon prêt · tunnel arrêté.'
+              ? <>Compagnon prêt · tunnel arrêté{activeProfile ? <> · profil actif <strong>{activeProfile.name}</strong> ({activeProfile.country})</> : ' · aucun profil'}.</>
               : state === 'actif'
                 ? <>Tunnel actif · sortie États-Unis {exitLabel ? <>· <strong>{exitLabel}</strong></> : null}</>
                 : state === 'actif-inconnu'
-                  ? 'Tunnel actif · pays de sortie non vérifié. Clique sur « Vérifier la sortie US ».'
-                  : <>Tunnel actif, mais la sortie est en <strong>{tunnelExit?.countryName || tunnelExit?.country}</strong>. Choisis un serveur américain dans ta configuration WireGuard.</>}
+                  ? <>Tunnel actif · pays de sortie non vérifié{activeProfile ? <> · <strong>{activeProfile.name}</strong></> : null}. Clique sur « Vérifier la sortie ».</>
+                  : <>Tunnel actif, mais la sortie est en <strong>{tunnelExit?.countryName || tunnelExit?.country}</strong>.</>}
         </span>
       </div>
 
+      <div className="tunnel-switch">
+        <span className="tunnel-switch-label">Bascule rapide</span>
+        {(['US', 'GB'] as const).map((code) => {
+          const available = profiles.some((profile) => profile.country === code);
+          const isActive = activeProfile?.country === code;
+          return (
+            <Button
+              key={code}
+              type="button"
+              variant={isActive ? 'default' : 'secondary'}
+              size="sm"
+              className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => void handleSwitch(code)}
+              disabled={busy !== '' || !available}
+              title={available
+                ? `Activer le profil ${code === 'US' ? 'États-Unis' : 'Royaume-Uni'}`
+                : `Ajoute d’abord un profil ${code === 'US' ? 'américain' : 'britannique'}`}
+            >
+              {code === 'US' ? '🇺🇸' : '🇬🇧'} {code === 'US' ? 'États-Unis' : 'Royaume-Uni'}
+              {isActive ? ' · actif' : ''}
+            </Button>
+          );
+        })}
+        {busy === 'switch' ? <span className="hint">Bascule et redémarrage du tunnel…</span> : null}
+      </div>
+
+      {profiles.length ? (
+        <div className="tunnel-profiles">
+          {profiles.map((profile) => (
+            <div className={`tunnel-profile ${profile.id === activeProfile?.id ? 'is-active' : ''}`} key={profile.id}>
+              <span className="tunnel-profile-flag">{countryFlag(profile.country)}</span>
+              <span className="tunnel-profile-main">
+                <strong>{profile.name}</strong>
+                <span className="hint">{profile.country} · {profile.endpoint || 'endpoint inconnu'}</span>
+              </span>
+              {profile.id === activeProfile?.id ? (
+                <span className="tunnel-profile-badge">Actif</span>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void handleActivate(profile)}
+                  disabled={busy !== ''}
+                >
+                  <FaExchangeAlt /> Activer
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="icon-button"
+                aria-label={`Supprimer ${profile.name}`}
+                onClick={() => void handleDeleteProfile(profile)}
+                disabled={busy !== ''}
+              >
+                <FaTrash />
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       <div className="field">
-        <Label htmlFor="tunnel-wg">Configuration WireGuard (.conf de ton fournisseur)</Label>
+        <Label htmlFor="tunnel-wg">Ajouter un serveur (.conf de ton fournisseur WireGuard)</Label>
+        <div className="form-row">
+          <div className="field">
+            <Input
+              id="tunnel-profile-name"
+              className="input"
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value)}
+              placeholder="Nom du profil (ex. ProtonVPN US-Est)"
+            />
+          </div>
+          <div className="field">
+            <select
+              id="tunnel-profile-country"
+              className="input"
+              value={profileCountry}
+              onChange={(event) => setProfileCountry(event.target.value as 'US' | 'GB')}
+            >
+              {COUNTRIES.map((country) => (
+                <option key={country.code} value={country.code}>{country.label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
         <textarea
           id="tunnel-wg"
           className="input tunnel-textarea"
@@ -271,45 +459,65 @@ export function TunnelCard() {
           <Button type="button" variant="secondary" size="sm" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
             Importer un fichier .conf
           </Button>
-          <span className="hint">La clé privée reste sur cet ordinateur : elle n’est jamais enregistrée dans le navigateur ni dans Git.</span>
+          <Button type="button" variant="default" size="sm" className="btn btn-primary btn-sm" onClick={handleAddProfile} disabled={busy !== '' || !wgQuick.trim()}>
+            <FaPlus /> {busy === 'profile' ? 'Enregistrement…' : 'Enregistrer et activer ce profil'}
+          </Button>
+          <span className="hint">La clé privée reste côté compagnon : jamais dans le navigateur ni dans Git.</span>
         </div>
       </div>
 
-      <div className="form-row">
-        <div className="field"><Label htmlFor="tunnel-http">Proxy HTTP local</Label><Input id="tunnel-http" className="input" value={httpPort} onChange={(event) => setHttpPort(event.target.value)} inputMode="numeric" /></div>
-        <div className="field"><Label htmlFor="tunnel-socks">Proxy SOCKS5 local</Label><Input id="tunnel-socks" className="input" value={socksPort} onChange={(event) => setSocksPort(event.target.value)} inputMode="numeric" /></div>
-        <div className="field"><Label htmlFor="tunnel-health">Santé (/readyz)</Label><Input id="tunnel-health" className="input" value={healthPort} onChange={(event) => setHealthPort(event.target.value)} inputMode="numeric" /></div>
-      </div>
-
-      <div className="form-row">
-        <div className="field"><Label htmlFor="tunnel-user">Utilisateur proxy (optionnel)</Label><Input id="tunnel-user" className="input" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" placeholder="yazzy" /></div>
-        <div className="field"><Label htmlFor="tunnel-pass">Mot de passe proxy (optionnel)</Label><Input id="tunnel-pass" className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" placeholder="••••••" /></div>
-      </div>
+      <details className="tunnel-advanced">
+        <summary>Réglages du proxy local</summary>
+        <div className="form-row">
+          <div className="field"><Label htmlFor="tunnel-http">Proxy HTTP local</Label><Input id="tunnel-http" className="input" value={httpPort} onChange={(event) => setHttpPort(event.target.value)} inputMode="numeric" /></div>
+          <div className="field"><Label htmlFor="tunnel-socks">Proxy SOCKS5 local</Label><Input id="tunnel-socks" className="input" value={socksPort} onChange={(event) => setSocksPort(event.target.value)} inputMode="numeric" /></div>
+          <div className="field"><Label htmlFor="tunnel-health">Santé (/readyz)</Label><Input id="tunnel-health" className="input" value={healthPort} onChange={(event) => setHealthPort(event.target.value)} inputMode="numeric" /></div>
+        </div>
+        <div className="form-row">
+          <div className="field"><Label htmlFor="tunnel-user">Utilisateur proxy (optionnel)</Label><Input id="tunnel-user" className="input" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" placeholder="yazzy" /></div>
+          <div className="field"><Label htmlFor="tunnel-pass">Mot de passe proxy (optionnel)</Label><Input id="tunnel-pass" className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" placeholder="••••••" /></div>
+        </div>
+        <label className="tunnel-toggle">
+          <input
+            type="checkbox"
+            checked={tunnel.fullTunnel}
+            onChange={(event) => saveTunnel({ ...tunnel, fullTunnel: event.target.checked })}
+          />
+          <span><strong>Tout le trafic Yazzy TV sort par le serveur choisi</strong> — décoche pour ne tunneliser que certains domaines.</span>
+        </label>
+        {!tunnel.fullTunnel ? (
+          <div className="field">
+            <Label htmlFor="tunnel-domains">Domaines à tunneliser (un par ligne)</Label>
+            <textarea
+              id="tunnel-domains"
+              className="input tunnel-textarea tunnel-textarea-sm"
+              value={domainText}
+              onChange={(event) => setDomainText(event.target.value)}
+              placeholder={'mon-fournisseur.example\ncdn-flux.example'}
+              spellCheck={false}
+              rows={3}
+            />
+          </div>
+        ) : null}
+        <div className="form-actions">
+          <Button type="button" variant="secondary" className="btn btn-secondary" onClick={handleSave} disabled={busy !== ''}>
+            <FaShieldAlt /> {busy === 'save' ? 'Validation…' : 'Enregistrer et vérifier'}
+          </Button>
+        </div>
+      </details>
 
       <label className="tunnel-toggle">
         <input
           type="checkbox"
-          checked={tunnel.fullTunnel}
-          onChange={(event) => saveTunnel({ ...tunnel, fullTunnel: event.target.checked })}
+          checked={tunnel.autoStart}
+          onChange={(event) => saveTunnel({ ...tunnel, autoStart: event.target.checked })}
         />
-        <span><strong>Tout le trafic Yazzy TV sort aux États-Unis</strong> — décoche pour ne tunneliser que certains domaines (split routing).</span>
+        <span>
+          <strong>Démarrer le tunnel au lancement de l’application</strong> — l’application appelle le compagnon
+          dès l’ouverture pour activer le profil {tunnel.preferredCountry === 'GB' ? '🇬🇧 britannique' : '🇺🇸 américain'}.
+          {status?.companion.autostart ? ' Le compagnon hébergé démarre aussi son tunnel tout seul (YAZZY_AUTOSTART).' : ''}
+        </span>
       </label>
-
-      {!tunnel.fullTunnel ? (
-        <div className="field">
-          <Label htmlFor="tunnel-domains">Domaines à tunneliser (un par ligne)</Label>
-          <textarea
-            id="tunnel-domains"
-            className="input tunnel-textarea tunnel-textarea-sm"
-            value={domainText}
-            onChange={(event) => setDomainText(event.target.value)}
-            placeholder={'mon-fournisseur.example\ncdn-flux.example'}
-            spellCheck={false}
-            rows={3}
-          />
-          <span className="hint">Wireproxy accepte une expression par ligne ; Yazzy TV ajoute les sous-domaines automatiquement.</span>
-        </div>
-      ) : null}
 
       <label className="tunnel-toggle">
         <input
@@ -321,18 +529,15 @@ export function TunnelCard() {
             setTunnelActive(enabled && tunnelRunning);
           }}
         />
-        <span><strong>Router les flux par le tunnel</strong> — {tunnelScopeLabel({ ...tunnel, tunnelDomains: payload.tunnelDomains ?? [] })}.</span>
+        <span><strong>Router les flux par le tunnel</strong> — {tunnelScopeLabel({ ...tunnel, tunnelDomains: settingsPayload.tunnelDomains ?? [] })}.</span>
       </label>
 
       <div className="form-actions">
         <Button type="button" variant="default" className="btn btn-primary" onClick={handleStart} disabled={busy !== ''}>
           <FaPlay /> {busy === 'start' ? 'Démarrage…' : 'Démarrer le tunnel'}
         </Button>
-        <Button type="button" variant="secondary" className="btn btn-secondary" onClick={handleSave} disabled={busy !== ''}>
-          <FaShieldAlt /> {busy === 'save' ? 'Validation…' : 'Enregistrer et vérifier'}
-        </Button>
         <Button type="button" variant="secondary" className="btn btn-secondary" onClick={handleExit} disabled={busy !== '' || !tunnelRunning}>
-          <FaGlobeAmericas /> {busy === 'exit' ? 'Vérification…' : 'Vérifier la sortie US'}
+          <FaGlobeAmericas /> {busy === 'exit' ? 'Vérification…' : 'Vérifier la sortie'}
         </Button>
         <Button type="button" variant="ghost" className="btn btn-danger-ghost" onClick={handleStop} disabled={busy !== '' || !tunnelRunning}>
           <FaStop /> Arrêter
@@ -343,11 +548,18 @@ export function TunnelCard() {
       </div>
 
       {error ? <div className="inline-note tunnel-error"><FaExclamationTriangle /><span>{error}</span></div> : null}
+      {!companionHasToken() && status?.companion.tokenRequired ? (
+        <div className="inline-note tunnel-error">
+          <FaExclamationTriangle />
+          <span>Le compagnon exige un jeton : renseigne <code>VITE_COMPANION_TOKEN</code> au build.</span>
+        </div>
+      ) : null}
       {tunnelRunning ? (
         <div className="connected-source">
           <span className="status-dot" />
           <span>
-            Proxy HTTP <code>127.0.0.1:{status?.settings.httpPort ?? httpPort}</code> · SOCKS5 <code>127.0.0.1:{status?.settings.socks5Port ?? socksPort}</code>
+            HTTP <code>127.0.0.1:{status?.settings.httpPort ?? httpPort}</code> · SOCKS5 <code>127.0.0.1:{status?.settings.socks5Port ?? socksPort}</code>
+            {activeProfile ? <> · {activeProfile.country} · {activeProfile.endpoint}</> : null}
             {status?.wireproxy.version ? <> · {status.wireproxy.version}</> : null}
           </span>
         </div>

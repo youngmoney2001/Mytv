@@ -4,11 +4,13 @@ Le navigateur ne peut pas lancer un binaire, écrire un fichier système, déten
 privée WireGuard ni choisir un proxy depuis JavaScript. Ce petit service local (Node ≥ 20,
 **aucune dépendance npm**) comble ce manque :
 
+- il gère plusieurs **profils WireGuard** (États-Unis, Royaume-Uni…) et la bascule d'un pays à l'autre ;
 - il génère et valide la configuration de [Wireproxy](https://github.com/windtf/wireproxy) ;
 - il démarre / arrête `wireproxy` (proxy HTTP + SOCKS5 sur la boucle locale) ;
 - il expose un **relais** que Yazzy TV utilise pour faire sortir ses flux (playlists,
   API Xtream, segments HLS) par une IP **américaine** ;
-- il vérifie le pays de sortie (`US`) et prévient l'interface sinon.
+- il vérifie le pays de sortie (`US` / `GB`) et prévient l'interface sinon ;
+- il peut démarrer le tunnel tout seul au boot du serveur (`YAZZY_AUTOSTART=1`), utile sur Render.
 
 ```text
 Yazzy TV (React)  ──/companion/*──►  compagnon (127.0.0.1:8787)
@@ -38,14 +40,16 @@ Le compagnon cherche `wireproxy` dans le `PATH` ; sinon indique son chemin :
 YAZZY_WIREPROXY_BIN=/chemin/vers/wireproxy node companion/server.mjs
 ```
 
-## 2. Fournir une configuration WireGuard américaine
+## 2. Fournir des configurations WireGuard (profils US / UK)
 
-Colle dans **Paramètres → Tunnel États-Unis** le fichier `.conf` (`wg-quick`) de ton
-serveur WireGuard situé aux États-Unis, ou importe-le. Le compagnon l'écrit en `0600`
-dans `~/.config/yazzy-wireproxy/wg.conf`, puis génère `wireproxy.conf` :
+Dans **Paramètres → Tunnel multi-serveurs**, ajoute autant de profils que nécessaire : nom,
+pays (🇺🇸 États-Unis, 🇬🇧 Royaume-Uni…), puis colle ou importe le fichier `.conf` (`wg-quick`)
+du serveur correspondant. Chaque profil est écrit en `0600` dans
+`~/.config/yazzy-wireproxy/profiles/<id>.conf` ; l'interface n'en reçoit jamais la clé privée.
+Le profil actif est ensuite référencé dans `wireproxy.conf` :
 
 ```ini
-WGConfig = wg.conf
+WGConfig = /home/<user>/.config/yazzy-wireproxy/profiles/serveur-us.conf
 
 [http]
 BindAddress = 127.0.0.1:25345
@@ -69,20 +73,35 @@ npm run companion:demo     # démo sans Wireproxy (proxies directs, sans tunnel)
 npm run companion:test     # 13 vérifications de bout en bout
 ```
 
+Le script `scripts/install-wireproxy.sh` fait tout d'un coup (installation + lancement) :
+
+```bash
+./scripts/install-wireproxy.sh                # go install (ou archive de release) puis npm run companion
+./scripts/install-wireproxy.sh --install-only # installation seule
+WIREPROXY_VERSION=v1.1.3 ./scripts/install-wireproxy.sh
+```
+
 Au démarrage, le compagnon :
 
-1. détecte `wireproxy -v` ;
-2. valide la configuration avec `wireproxy -n -c` (`Config OK`) ;
-3. lance `wireproxy -c <conf> -i 127.0.0.1:9080 -s` et attend que les ports répondent ;
-4. interroge `/readyz`, `/metrics`, puis `https://ipinfo.io/json` **à travers le tunnel**
-   pour confirmer le pays de sortie.
+1. amorce les profils éventuellement fournis par `YAZZY_PROFILE_US_B64` / `YAZZY_PROFILE_GB_B64` ;
+2. détecte `wireproxy -v` ;
+3. valide la configuration avec `wireproxy -n -c` (`Config OK`) ;
+4. lance `wireproxy -c <conf> -i 127.0.0.1:9080 -s` et attend que les ports répondent ;
+5. interroge `/readyz`, `/metrics`, puis `https://ipinfo.io/json` **à travers le tunnel**
+   pour confirmer le pays de sortie ;
+6. avec `YAZZY_AUTOSTART=1`, démarre le tunnel immédiatement (sans intervention de l'interface).
 
 ## 4. API (loopback uniquement)
 
 | Méthode | Route | Description |
 | --- | --- | --- |
-| `GET` | `/companion/status` | binaire, version, processus, ports, config, dernière sortie |
-| `POST` | `/companion/config` | `{ wgQuick, httpPort, socks5Port, healthPort, fullTunnel, tunnelDomains, username, password }` → écrit + `-n` |
+| `GET` | `/companion/ping` | sonde publique sans jeton (health check Render) |
+| `GET` | `/companion/status` | binaire, version, processus, ports, profils, dernière sortie |
+| `GET` | `/companion/profiles` | profils (id, nom, pays, endpoint) et profil actif — jamais de clé |
+| `POST` | `/companion/profiles` | `{ name, country, wgQuick, activate }` → nouveau profil + `-n` |
+| `POST` | `/companion/profiles/activate` | `{ id }` → bascule US ↔ UK (redémarre le tunnel s'il tourne) |
+| `POST` | `/companion/profiles/delete` | `{ id }` → supprime un profil |
+| `POST` | `/companion/config` | `{ httpPort, socks5Port, healthPort, fullTunnel, tunnelDomains, username, password }` → écrit + `-n` |
 | `POST` | `/companion/start` | valide puis démarre (corps facultatif, mêmes champs) |
 | `POST` | `/companion/stop` | `SIGTERM` sur Wireproxy |
 | `GET` | `/companion/health` | `/readyz`, résumé `/metrics`, sortie |
@@ -93,7 +112,12 @@ Variables d'environnement :
 
 | Variable | Défaut | Sens |
 | --- | --- | --- |
-| `YAZZY_COMPANION_PORT` | `8787` | port d'écoute (boucle locale) |
+| `PORT` / `YAZZY_COMPANION_PORT` | `8787` | port d'écoute (Render impose `PORT`) |
+| `YAZZY_COMPANION_HOST` | `127.0.0.1` | `0.0.0.0` en conteneur/hébergement |
+| `YAZZY_COMPANION_TOKEN` | — | jeton exigé (`x-yazzy-token`, `Bearer` ou `?token=` sur `/proxy`) |
+| `YAZZY_AUTOSTART` | — | `1` : démarre le tunnel au boot du compagnon |
+| `YAZZY_PROFILE_US_B64`, `YAZZY_PROFILE_GB_B64` | — | profils amorcés depuis l'environnement (base64 du `.conf`) |
+| `YAZZY_PROFILE_US`, `YAZZY_PROFILE_GB` | — | idem, avec `\n` littéraux |
 | `YAZZY_COMPANION_HOME` | `~/.config/yazzy-wireproxy` | config, `wg.conf`, `settings.json` |
 | `YAZZY_WIREPROXY_BIN` | `wireproxy` | binaire utilisé |
 | `YAZZY_COMPANION_ALLOWED_ORIGINS` | — | origines supplémentaires (`https://mon-app`, `*.exemple`) |
@@ -110,7 +134,35 @@ Variables d'environnement :
 - après démarrage, Wireproxy verrouille l'accès fichiers (Landlock) : la config n'est plus relue ;
 - mot de passe proxy sans espace, `Password` masqué dans les messages d'erreur.
 
-## 6. Limites connues
+## 6. Déploiement Render (ou tout PaaS Docker)
+
+Le fichier [`render.yaml`](../render.yaml) décrit deux services : l'application statique
+(`npm run build` → `dist`) et le compagnon en Docker (`companion/Dockerfile`, qui compile
+Wireproxy `v1.1.3` puis exécute `node companion/server.mjs`).
+
+```bash
+# équivalent local de l'image Render
+docker build -f companion/Dockerfile -t yazzy-companion .
+docker run --rm -p 8787:8787 -e YAZZY_COMPANION_TOKEN=secret yazzy-companion
+```
+
+Variables à renseigner côté Render (voir les commentaires de `render.yaml`) :
+
+| Service | Variable | Valeur |
+| --- | --- | --- |
+| compagnon | `YAZZY_COMPANION_TOKEN` | secret long (identique à `VITE_COMPANION_TOKEN`) |
+| compagnon | `YAZZY_COMPANION_ALLOWED_ORIGINS` | `https://<site>.onrender.com` |
+| compagnon | `YAZZY_AUTOSTART` | `1` |
+| site | `VITE_COMPANION_URL` | `https://<compagnon>.onrender.com/companion` |
+| site | `VITE_COMPANION_TOKEN` | même secret |
+
+⚠️ **Un compagnon public est un relais** : sans jeton, n'importe qui pourrait démarrer le
+tunnel et sortir par ton IP WireGuard. Le jeton est compilé dans le bundle JavaScript du site
+donc lisible par un utilisateur déterminé ; pour une exposition publique large, ajoute une
+authentification devant le service (Render Private Service, Cloudflare Access, ou un vrai
+back-end avec comptes). En local, garde `YAZZY_COMPANION_HOST=127.0.0.1`.
+
+## 7. Limites connues
 
 - Les **iframes** (lecteur Fluxora) ne peuvent pas être redirigées par JavaScript : il faut
   configurer le proxy HTTP du navigateur (`127.0.0.1:25345`) pour les tunneliser aussi.

@@ -1,0 +1,71 @@
+# Déploiement Render de Yazzy TV + son compagnon Wireproxy.
+#
+#   1. Render → New → Blueprint → sélectionner ce dépôt (render.yaml détecté).
+#   2. Renseigner les variables marquées `sync: false` dans le tableau de bord :
+#        - YAZZY_COMPANION_TOKEN  (une valeur aléatoire longue, la même dans les deux services)
+#        - VITE_COMPANION_TOKEN   (identique à YAZZY_COMPANION_TOKEN)
+#        - VITE_COMPANION_URL     (https://<nom-du-compagnon>.onrender.com/companion)
+#        - YAZZY_COMPANION_ALLOWED_ORIGINS (https://<nom-du-site>.onrender.com)
+#        - VITE_TMDB_TOKEN        (facultatif, métadonnées)
+#   3. Les profils WireGuard peuvent être fournis par variables
+#      (YAZZY_PROFILE_US_B64 / YAZZY_PROFILE_GB_B64) ou importés depuis l'interface.
+
+services:
+  # ------------------------------------------------------------------ compagnon
+  - type: web
+    name: yazzy-tv-companion
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    dockerfilePath: ./companion/Dockerfile
+    dockerContext: .
+    healthCheckPath: /companion/ping
+    autoDeploy: true
+    disk:
+      # Les profils et la configuration WireGuard survivent aux redéploiements.
+      # (Le disque Render est payant : sans disque, utilisez les variables
+      #  YAZZY_PROFILE_US_B64 / YAZZY_PROFILE_GB_B64 pour amorcer les profils.)
+      name: yazzy-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: YAZZY_COMPANION_HOST
+        value: 0.0.0.0
+      - key: YAZZY_COMPANION_HOME
+        value: /data
+      # Démarre le tunnel tout seul au démarrage du conteneur (US ou GB).
+      - key: YAZZY_AUTOSTART
+        value: "1"
+      - key: YAZZY_COMPANION_TOKEN
+        sync: false
+      - key: YAZZY_COMPANION_ALLOWED_ORIGINS
+        sync: false
+      - key: YAZZY_PROFILE_US_B64
+        sync: false
+      - key: YAZZY_PROFILE_GB_B64
+        sync: false
+
+  # ----------------------------------------------------------------- application
+  - type: web
+    name: yazzy-tv
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      # URL du compagnon, suffixée par /companion (routes /status, /profiles, /proxy…).
+      - key: VITE_COMPANION_URL
+        sync: false
+      # Même valeur que YAZZY_COMPANION_TOKEN du service compagnon.
+      - key: VITE_COMPANION_TOKEN
+        sync: false
+      - key: VITE_TMDB_TOKEN
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN

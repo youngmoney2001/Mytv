@@ -679,6 +679,18 @@ html, body, * {
 .tunnel-log { margin-top: 14px; color: var(--muted); font-size: 11px; }
 .tunnel-log summary { cursor: pointer; }
 .tunnel-log pre { max-height: 190px; margin: 8px 0 0; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); white-space: pre-wrap; font-size: 10px; line-height: 1.5; }
+.tunnel-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }
+.tunnel-switch-label { color: var(--muted-2); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+.tunnel-profiles { display: grid; gap: 8px; margin: 0 0 16px; }
+.tunnel-profile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.tunnel-profile.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.tunnel-profile-flag { font-size: 17px; line-height: 1; }
+.tunnel-profile-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; font-size: 12px; }
+.tunnel-profile-main .hint { margin: 0; font-size: 10px; overflow-wrap: anywhere; }
+.tunnel-profile-badge { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hover); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.tunnel-advanced { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 11px; }
+.tunnel-advanced summary { cursor: pointer; color: var(--muted); }
+.tunnel-advanced .form-row, .tunnel-advanced .field { margin-top: 12px; }
 .tunnel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hover); font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* Téléchargements */

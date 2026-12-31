@@ -158,7 +158,11 @@ Yazzy TV (React)                                     Compagnon (Node ≥ 20, san
 
 | Fichier | Rôle |
 | --- | --- |
-| `companion/server.mjs` | service HTTP loopback : `/status`, `/config`, `/start`, `/stop`, `/health`, `/exit`, `/proxy` |
+| `companion/server.mjs` | service HTTP : `/status`, `/profiles`, `/profiles/activate`, `/config`, `/start`, `/stop`, `/health`, `/exit`, `/proxy`, `/ping` |
+| `companion/lib/profiles.mjs` | profils WireGuard multi-pays (fichiers `0600` + `profiles.json`), bascule US ↔ UK, migration de l'ancien `wg.conf` |
+| `companion/Dockerfile` | image de déploiement : compile Wireproxy `v1.1.3` puis exécute le compagnon (Render, Fly.io, Docker) |
+| `scripts/install-wireproxy.sh` | `go install …@v1.1.3` (ou archive de release) **puis** `npm run companion` |
+| `render.yaml` | blueprint Render : compagnon Docker + site statique, jeton partagé, disque persistant |
 | `companion/lib/config.mjs` | validation du `wg-quick`, génération INI (WGConfig, ports, auth, `TunnelDomains`), masquage des secrets |
 | `companion/lib/proxy.mjs` | client SOCKS5 (RFC 1928/1929) + agent `http`/`https`, relais avec `Range` et redirections |
 | `companion/lib/process.mjs` | détection `wireproxy -v`, validation `-n`, spawn/supervision, attente des ports, `SIGTERM` |
@@ -182,6 +186,24 @@ Yazzy TV (React)                                     Compagnon (Node ≥ 20, san
 3. L'application active automatiquement le routage quand le compagnon répond et que `wireproxy`
    tourne ; sinon elle reste en direct (aucune régression si le compagnon n'est pas installé).
 4. Si le tunnel tombe pendant une requête, `tunnelFetch` repasse en direct et prévient l'utilisateur.
+
+**Sélection du pays (US / UK)** — deux boutons de bascule dans la carte Paramètres :
+`POST /companion/profiles/activate` change le `WGConfig` du profil actif, régénère
+`wireproxy.conf`, relance `wireproxy` s'il tournait, puis `GET /companion/exit` confirme le pays.
+Chaque profil est un `.conf` distinct stocké côté compagnon ; la clé privée ne transite jamais
+par le navigateur.
+
+**Auto-démarrage** — deux niveaux complémentaires :
+1. côté application (`autoStart` dans les préférences) : au lancement, elle interroge le compagnon
+   et appelle `POST /companion/start` si un profil existe et que le tunnel est arrêté ;
+2. côté compagnon (`YAZZY_AUTOSTART=1`) : le tunnel est établi dès le démarrage du service, ce qui
+   est indispensable sur un hébergeur où personne ne peut cliquer (Render).
+
+**Déploiement Render** (`render.yaml`) — l'application est un site statique, le compagnon un
+service Docker qui compile Wireproxy. L'application appelle
+`https://<compagnon>.onrender.com/companion` (`VITE_COMPANION_URL`) avec le jeton
+`VITE_COMPANION_TOKEN` = `YAZZY_COMPANION_TOKEN`. Le disque `/data` conserve les profils, sinon
+`YAZZY_PROFILE_US_B64` / `YAZZY_PROFILE_GB_B64` les amorcent au boot.
 
 **Ce qui reste hors du tunnel** : les iframes (Fluxora) et les images, car un navigateur n'applique
 pas de proxy en JavaScript. Pour les tunneliser, configurer le navigateur sur le proxy HTTP
@@ -213,11 +235,31 @@ Avec `TunnelDomains` (`config.go`, `router.go`), on tunnelise uniquement les dom
 4. Dans le navigateur configuré sur le proxy : Xtream `player_api.php` répond, une chaîne HLS de `src/data/tv.json` démarre dans `PlayerDialog`, un poster TMDB se charge en direct si `TunnelDomains` est activé.
 5. Arrêt propre du processus (`SIGINT`) et vérification qu'aucun secret n'est présent dans `localStorage`, `.env` ou `git status`.
 6. `GET /companion/exit` renvoie `country: "US"` et l'interface affiche « sortie États-Unis » ; sinon un avertissement nomme le pays détecté.
-7. `npm run companion:test` : 13/13 vérifications (config, permissions `0600`, démarrage, relais `Range`, redirections, sortie US simulée, arrêt).
+7. `npm run companion:test` : 16/16 vérifications (jeton, profils US/UK, permissions `0600`, bascule de profil, démarrage, relais `Range`, redirections, sortie US simulée, arrêt).
+8. Bascule US → UK : `POST /companion/profiles/activate`, `wireproxy.conf` référence le nouveau profil, `/status` renvoie `activeProfile.country = "GB"`.
+9. Sur Render : `/companion/ping` répond `200` (health check), le site reçoit `VITE_COMPANION_URL` + `VITE_COMPANION_TOKEN`, et le tunnel démarre seul (`YAZZY_AUTOSTART=1`).
 
 ---
 
-## 6. Sources (dépôt `windtf/wireproxy`)
+## 6. Déploiement Render (résumé)
+
+```bash
+# build local de l'image utilisée par Render
+docker build -f companion/Dockerfile -t yazzy-companion .
+
+# ou sur une machine avec Go : installation + lancement du compagnon
+./scripts/install-wireproxy.sh
+```
+
+| Service Render | Runtime | Commande | Variables clés |
+| --- | --- | --- | --- |
+| `yazzy-tv` | static | `npm ci && npm run build` | `VITE_COMPANION_URL`, `VITE_COMPANION_TOKEN`, `VITE_TMDB_TOKEN` |
+| `yazzy-tv-companion` | docker (`companion/Dockerfile`) | `node companion/server.mjs` | `YAZZY_COMPANION_TOKEN`, `YAZZY_COMPANION_ALLOWED_ORIGINS`, `YAZZY_AUTOSTART=1`, `YAZZY_PROFILE_*_B64` |
+
+> ⚠️ Un compagnon exposé publiquement est un relais sortant : protège-le par le jeton, et pour un
+> usage large place une authentification devant le service (Private Service, Cloudflare Access).
+
+## 7. Sources (dépôt `windtf/wireproxy`)
 
 - [README.md](https://github.com/windtf/wireproxy/blob/master/README.md) — usage, options CLI, config complète, health endpoint
 - [UseWithVPN.md](https://github.com/windtf/wireproxy/blob/master/UseWithVPN.md) — intégration navigateur Firefox par conteneurs + proxy

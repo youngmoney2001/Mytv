@@ -77,6 +77,7 @@ export function domainsToRegex(domains = []) {
  * @param {object} options
  * @param {boolean} [options.fullTunnel=true] true : tout le trafic sort par le tunnel (États-Unis).
  * @param {string[]} [options.tunnelDomains=[]] domaines à tunneliser si fullTunnel === false.
+ * @param {string} [options.wgConfigPath='wg.conf'] fichier WireGuard à importer (profil actif).
  */
 export function buildWireproxyConfig(options = {}) {
   const httpPort = checkPort(options.httpPort ?? DEFAULT_PORTS.http, 'Le port du proxy HTTP');
@@ -109,7 +110,7 @@ export function buildWireproxyConfig(options = {}) {
     '# Toute modification sera écrasée au prochain enregistrement depuis Paramètres.',
     `# Mode : ${fullTunnel ? 'tunnel complet (sortie États-Unis)' : 'tunnel sélectif par domaine'}`,
     '',
-    'WGConfig = wg.conf',
+    `WGConfig = ${options.wgConfigPath || 'wg.conf'}`,
     '',
     '[http]',
     `BindAddress = ${LOOPBACK}:${httpPort}`,

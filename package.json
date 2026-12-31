@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "companion": "node companion/server.mjs",
     "companion:demo": "YAZZY_WIREPROXY_BIN=./companion/bin/wireproxy-demo.mjs node companion/server.mjs",
-    "companion:test": "node companion/tests/smoke.mjs"
+    "companion:test": "node companion/tests/smoke.mjs",
+    "tunnel:setup": "bash scripts/install-wireproxy.sh",
+    "tunnel:install": "bash scripts/install-wireproxy.sh --install-only"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",

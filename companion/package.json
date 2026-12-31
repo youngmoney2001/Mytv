@@ -1,9 +1,9 @@
 {
   "name": "yazzy-tv-companion",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Compagnon local Yazzy TV : pilote Wireproxy (tunnel WireGuard) et relaie les flux de l'application vers une sortie américaine.",
+  "description": "Compagnon Yazzy TV : profils WireGuard multi-pays (US/UK), pilotage de Wireproxy et relais des flux de l'application.",
   "engines": {
     "node": ">=20"
   },

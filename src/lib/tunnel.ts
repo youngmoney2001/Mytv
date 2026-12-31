@@ -1,17 +1,18 @@
 /**
- * Client du compagnon local Yazzy TV (dossier `companion/`).
+ * Client du compagnon Yazzy TV (dossier `companion/`).
  *
  * Le compagnon pilote Wireproxy (tunnel WireGuard) et expose un relais HTTP :
- *   GET  /companion/status   état du binaire, du processus et de la sortie
- *   POST /companion/config   enregistre + valide la configuration WireGuard
- *   POST /companion/start    démarre le tunnel
- *   POST /companion/stop     arrête le tunnel
- *   GET  /companion/exit     IP/pays de sortie (doit être US)
- *   GET  /companion/health   /readyz + /metrics de Wireproxy
- *   GET  /companion/proxy?url=…  relais d'un flux via le tunnel
+ *   GET  /companion/status              état du binaire, du processus, des profils
+ *   GET  /companion/profiles            profils WireGuard (États-Unis, Royaume-Uni…)
+ *   POST /companion/profiles            ajout / mise à jour d'un profil
+ *   POST /companion/profiles/activate   bascule US ↔ UK
+ *   POST /companion/profiles/delete     suppression d'un profil
+ *   POST /companion/start|stop|config   cycle de vie du tunnel
+ *   GET  /companion/exit|health         pays de sortie, /readyz, /metrics
+ *   GET  /companion/proxy?url=…         relais d'un flux via le tunnel
  *
  * Le navigateur ne peut pas choisir un proxy en JavaScript : c'est le relais du
- * compagnon qui fait sortir les flux Yazzy TV aux États-Unis.
+ * compagnon qui fait sortir les flux Yazzy TV aux États-Unis ou au Royaume-Uni.
  */
 
 export type TunnelExit = {
@@ -21,12 +22,33 @@ export type TunnelExit = {
   city?: string;
   org?: string;
   us: boolean;
+  uk?: boolean;
   checkedAt: string;
   error?: string;
 };
 
+export type TunnelProfile = {
+  id: string;
+  name: string;
+  country: string;
+  countryLabel: string;
+  endpoint: string;
+  allowedIps: string;
+  fullTunnel: boolean;
+  updatedAt?: string;
+};
+
 export type TunnelStatus = {
-  companion: { ok: boolean; version: string; home: string };
+  companion: {
+    ok: boolean;
+    version: string;
+    home: string;
+    pid: number;
+    /** Le compagnon démarre le tunnel tout seul à son lancement (YAZZY_AUTOSTART). */
+    autostart?: boolean;
+    tokenRequired?: boolean;
+    exposed?: boolean;
+  };
   wireproxy: {
     installed: boolean;
     version: string;
@@ -37,6 +59,8 @@ export type TunnelStatus = {
     logs: string[];
   };
   config: { exists: boolean; wgExists: boolean; path: string };
+  profiles: TunnelProfile[];
+  activeProfile: TunnelProfile | null;
   settings: {
     httpPort: number;
     socks5Port: number;
@@ -55,10 +79,12 @@ export type TunnelStatus = {
 export type TunnelConfigInput = {
   /** Configuration WireGuard au format `wg-quick` (fichier .conf du fournisseur). */
   wgQuick?: string;
+  name?: string;
+  country?: string;
   httpPort?: number;
   socks5Port?: number;
   healthPort?: number;
-  /** true : tout le trafic sort par le tunnel (États-Unis). */
+  /** true : tout le trafic sort par le tunnel (États-Unis / Royaume-Uni). */
   fullTunnel?: boolean;
   tunnelDomains?: string[];
   username?: string;
@@ -74,9 +100,13 @@ export type TunnelResult = {
   warning?: string;
   message: string;
   ports?: { http: number; socks5: number; health: number };
-  exit?: TunnelExit | null;
+  profile?: TunnelProfile | null;
+  activeProfile?: TunnelProfile | null;
+  profiles?: TunnelProfile[];
+  active?: string | null;
   started?: boolean;
   stopped?: boolean;
+  exit?: TunnelExit | null;
   error?: string;
   hint?: string;
 };
@@ -86,6 +116,10 @@ export type TunnelPrefs = {
   enabled: boolean;
   /** Exiger une sortie américaine. */
   requireUs: boolean;
+  /** Pays souhaité pour la bascule rapide US/UK. */
+  preferredCountry: 'US' | 'GB';
+  /** Démarre le tunnel automatiquement au lancement de l'application. */
+  autoStart: boolean;
   httpPort: number;
   socks5Port: number;
   healthPort: number;
@@ -97,6 +131,8 @@ export type TunnelPrefs = {
 export const DEFAULT_TUNNEL_PREFS: TunnelPrefs = {
   enabled: true,
   requireUs: true,
+  preferredCountry: 'US',
+  autoStart: true,
   httpPort: 25345,
   socks5Port: 25344,
   healthPort: 9080,
@@ -106,12 +142,14 @@ export const DEFAULT_TUNNEL_PREFS: TunnelPrefs = {
 };
 
 const PREFS_KEY = 'yazzy-tunnel-v1';
+const TOKEN = ((import.meta.env.VITE_COMPANION_TOKEN as string | undefined) ?? '').trim();
 
 function defaultBase(): string {
   const configured = (import.meta.env.VITE_COMPANION_URL as string | undefined)?.trim();
   if (configured) return configured.replace(/\/+$/, '');
   // Application ouverte depuis un fichier local (Electron/Tauri) : pas de proxy Vite.
   if (typeof location !== 'undefined' && location.protocol === 'file:') return 'http://127.0.0.1:8787';
+  // Sinon : relais /companion du serveur Vite en local, ou du reverse proxy en production.
   return '/companion';
 }
 
@@ -125,6 +163,11 @@ let lostHandler: (() => void) | null = null;
 
 export function companionBase(): string {
   return BASE;
+}
+
+/** Jeton configuré côté build (VITE_COMPANION_TOKEN) — jamais une clé privée. */
+export function companionHasToken(): boolean {
+  return Boolean(TOKEN);
 }
 
 export function isTunnelActive(): boolean {
@@ -159,6 +202,8 @@ export function loadTunnelPrefs(): TunnelPrefs {
       ...parsed,
       // Les secrets ne sont jamais persistés côté navigateur.
       tunnelDomains: Array.isArray(parsed.tunnelDomains) ? parsed.tunnelDomains.map(String) : [],
+      preferredCountry: parsed.preferredCountry === 'GB' ? 'GB' : 'US',
+      autoStart: parsed.autoStart !== false,
     };
   } catch {
     return { ...DEFAULT_TUNNEL_PREFS };
@@ -173,12 +218,18 @@ export function saveTunnelPrefs(prefs: TunnelPrefs): void {
   }
 }
 
+function authHeaders(): Record<string, string> {
+  return TOKEN ? { 'x-yazzy-token': TOKEN } : {};
+}
+
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
 async function request<T>(pathname: string, init: RequestInit = {}, timeoutMs = 20000): Promise<T> {
   const headers = new Headers(init.headers);
+  headers.set('accept', 'application/json');
+  if (TOKEN) headers.set('x-yazzy-token', TOKEN);
   if (init.method === 'POST') {
     headers.set('content-type', 'application/json');
     headers.set('x-yazzy-companion', '1');
@@ -190,14 +241,20 @@ async function request<T>(pathname: string, init: RequestInit = {}, timeoutMs = 
       headers,
       signal: init.signal ?? AbortSignal.timeout(timeoutMs),
     });
-  } catch (cause) {
+  } catch {
     throw new Error(
-      `Compagnon local injoignable (${BASE}). Lance « npm run companion » sur cet ordinateur pour activer le tunnel États-Unis.`,
+      `Compagnon Yazzy TV injoignable (${BASE}). Lance « npm run companion » ou vérifie l’URL du compagnon hébergé.`,
     );
   }
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string; message?: string };
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string; message?: string; hint?: string };
+  if (response.status === 401) {
+    throw new Error(
+      'Jeton du compagnon refusé. Renseigne VITE_COMPANION_TOKEN avec la valeur de YAZZY_COMPANION_TOKEN.',
+    );
+  }
   if (!response.ok && response.status !== 409) {
-    throw new Error(body.error || body.message || `Le compagnon a répondu HTTP ${response.status}.`);
+    const detail = body.error || body.message || `HTTP ${response.status}`;
+    throw new Error(body.hint ? `${detail} — ${body.hint}` : detail);
   }
   return body;
 }
@@ -205,7 +262,7 @@ async function request<T>(pathname: string, init: RequestInit = {}, timeoutMs = 
 /** Vérifie l'état du compagnon et active/désactive le routage si nécessaire. */
 export async function refreshTunnel(prefs: TunnelPrefs = loadTunnelPrefs()): Promise<TunnelStatus | null> {
   try {
-    const status = await request<TunnelStatus>('/status', {}, 5000);
+    const status = await request<TunnelStatus>('/status', {}, 6000);
     lastExit = status.exit ?? lastExit;
     lastError = '';
     setTunnelActive(Boolean(prefs.enabled) && status.wireproxy.running);
@@ -244,23 +301,78 @@ export function tunnelHealth(): Promise<{
   return request('/health', {}, 15000);
 }
 
-/** URL de relais à utiliser dans `<video>`, `<img>` ou le loader hls.js. */
-export function tunnelUrl(url: string): string {
-  if (!/^https?:/i.test(url)) return url;
-  return `${BASE}/proxy?url=${encodeURIComponent(url)}`;
+/* ---------------------------------------------------------------- profils  */
+
+export type ProfileInput = {
+  name: string;
+  country: string;
+  wgQuick: string;
+  activate?: boolean;
+};
+
+export function listProfiles(): Promise<{ profiles: TunnelProfile[]; active: string | null }> {
+  return request('/profiles', {}, 10000);
+}
+
+export function createProfile(input: ProfileInput): Promise<TunnelResult> {
+  return request<TunnelResult>('/profiles', { method: 'POST', body: JSON.stringify(input) }, 90000);
+}
+
+export function activateProfile(id: string): Promise<TunnelResult> {
+  return request<TunnelResult>('/profiles/activate', { method: 'POST', body: JSON.stringify({ id }) }, 120000);
+}
+
+export function deleteProfile(id: string): Promise<TunnelResult> {
+  return request<TunnelResult>('/profiles/delete', { method: 'POST', body: JSON.stringify({ id }) }, 40000);
 }
 
 /**
- * `fetch` qui sort par le tunnel américain quand il est actif.
+ * Démarrage automatique au lancement de l'application : si le compagnon répond,
+ * qu'un profil existe et que le tunnel est arrêté, on le démarre.
+ */
+export async function ensureTunnelStarted(
+  prefs: TunnelPrefs,
+): Promise<{ status: TunnelStatus; exit?: TunnelExit | null; started: boolean; error?: string } | null> {
+  const status = await refreshTunnel(prefs);
+  if (!status) return null;
+  if (status.wireproxy.running) return { status, exit: status.exit, started: false };
+  if (!prefs.autoStart || !status.wireproxy.installed || !status.activeProfile) {
+    return { status, started: false };
+  }
+  try {
+    const result = await startTunnel({
+      httpPort: prefs.httpPort,
+      socks5Port: prefs.socks5Port,
+      healthPort: prefs.healthPort,
+      fullTunnel: prefs.fullTunnel,
+    });
+    const refreshed = await refreshTunnel(prefs);
+    return { status: refreshed ?? status, exit: result.exit ?? null, started: Boolean(result.started) };
+  } catch (cause) {
+    return { status, started: false, error: errorMessage(cause) };
+  }
+}
+
+/** URL de relais à utiliser dans `<video>`, `<img>` ou le loader hls.js. */
+export function tunnelUrl(url: string): string {
+  if (!/^https?:/i.test(url)) return url;
+  const suffix = TOKEN ? `&token=${encodeURIComponent(TOKEN)}` : '';
+  return `${BASE}/proxy?url=${encodeURIComponent(url)}${suffix}`;
+}
+
+/**
+ * `fetch` qui sort par le tunnel quand il est actif.
  * En cas de panne du compagnon, on revient en direct et on prévient l'UI.
  */
 export async function tunnelFetch(url: string, init?: RequestInit): Promise<Response> {
-  if (!active || /^\/tunnel-proxy/.test(url) || !/^https?:/i.test(url)) return fetch(url, init);
+  if (!active || !/^https?:/i.test(url)) return fetch(url, init);
   const headers = new Headers(init?.headers);
   headers.set('x-yazzy-companion', '1');
+  if (TOKEN) headers.set('x-yazzy-token', TOKEN);
   try {
     const response = await fetch(tunnelUrl(url), { ...init, headers, mode: 'cors', credentials: 'omit' });
     if (response.status === 503) throw new Error('Le tunnel n’est plus actif.');
+    if (response.status === 401) throw new Error('Jeton du compagnon refusé.');
     return response;
   } catch (cause) {
     lastError = errorMessage(cause);
@@ -273,7 +385,7 @@ export async function tunnelFetch(url: string, init?: RequestInit): Promise<Resp
 /** Liste lisible des flux routés par le tunnel, pour l'interface. */
 export function tunnelScopeLabel(prefs: TunnelPrefs): string {
   if (!prefs.enabled) return 'Flux en direct (tunnel désactivé)';
-  if (prefs.fullTunnel) return 'Tous les flux Yazzy TV sortent aux États-Unis';
+  if (prefs.fullTunnel) return 'Tous les flux Yazzy TV sortent par le serveur choisi';
   return prefs.tunnelDomains.length
     ? `Flux limités à ${prefs.tunnelDomains.length} domaine(s)`
     : 'Aucun domaine configuré';

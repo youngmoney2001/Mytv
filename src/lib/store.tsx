@@ -4,6 +4,7 @@ import { uid } from './utils';
 import { fluxoraEmbedUrl } from './fluxora';
 import {
   checkTunnelExit,
+  ensureTunnelStarted,
   loadTunnelPrefs,
   lastTunnelExit,
   onTunnelLost,
@@ -151,6 +152,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refreshTunnelStatus();
   }, [refreshTunnelStatus]);
+
+  // Auto-démarrage : au lancement de l'application, on demande au compagnon
+  // d'activer le tunnel du profil courant (aucun secret côté navigateur).
+  const booted = useRef(false);
+  useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
+    void (async () => {
+      const result = await ensureTunnelStarted(tunnel);
+      if (!result) return; // compagnon absent : l'application reste en direct
+      setTunnelRunning(Boolean(result.status.wireproxy.running));
+      setTunnelExit(result.exit ?? result.status.exit ?? null);
+      if (result.started) {
+        const name = result.status.activeProfile?.name ?? 'profil actif';
+        setToast(`Tunnel démarré automatiquement · ${name}.`);
+      } else if (result.error) {
+        setToast(`Tunnel non démarré : ${result.error}`);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     onTunnelLost(() => {
