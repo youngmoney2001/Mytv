@@ -199,6 +199,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
   const episodes = seriesInfo && selectedSeason ? seriesInfo.episodes?.[selectedSeason] ?? [] : [];
   const title = current.title;
   const poster = current.poster ?? detail?.poster ?? null;
+  const backdrop = detail?.backdrop || current.backdrop || null;
 
   return (
     <Dialog open={!player} onOpenChange={(open) => { if (!open && !player) onClose(); }}>
@@ -267,12 +268,12 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
 
           {detail || isSource || current.sourceName === 'Fluxora' ? (
             <>
-              {detail?.backdrop || poster ? (
+              {backdrop || poster ? (
                 <div className="detail-hero">
-                  {detail?.backdrop ? <img className="detail-backdrop" src={detail.backdrop} alt="" /> : null}
+                  {backdrop ? <img className="detail-backdrop" src={backdrop} alt="" decoding="async" /> : null}
                   <div className="detail-fade" />
                   <div className="detail-head">
-                    {poster ? <img className="detail-poster" src={poster} alt="" /> : null}
+                    {poster ? <img className="detail-poster" src={poster} alt={`Affiche de ${title}`} decoding="async" /> : null}
                     <div>
                       <h2 className="detail-title">{title}</h2>
                       <div className="detail-meta">
