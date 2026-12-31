@@ -59,6 +59,10 @@ services:
         VITE_TMDB_TOKEN: ${VITE_TMDB_TOKEN:-}
     image: yazzy-tv:local
     restart: unless-stopped
+    environment:
+      # Relais nginx /companion → service `companion` (DNS interne Docker).
+      COMPANION_UPSTREAM: http://companion:8787
+      NGINX_RESOLVER: 127.0.0.11
     depends_on:
       companion:
         condition: service_healthy

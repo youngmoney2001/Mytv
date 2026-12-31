@@ -116,6 +116,7 @@ Variables d'environnement :
 | `YAZZY_COMPANION_HOST` | `127.0.0.1` | `0.0.0.0` en conteneur/hébergement |
 | `YAZZY_COMPANION_TOKEN` | — | jeton exigé (`x-yazzy-token`, `Bearer` ou `?token=` sur `/proxy`) |
 | `YAZZY_AUTOSTART` | `1` | `0` : n'auto-démarre pas le tunnel (défaut : activé) |
+| `YAZZY_ENV_FILE` | `.env` du dépôt | chemin d'un autre fichier ; `none` pour ignorer complètement `.env` (tests hermétiques) |
 | `YAZZY_PROFILE_US_B64`, `YAZZY_PROFILE_GB_B64` | — | profils amorcés depuis l'environnement (base64 du `.conf`) |
 | `YAZZY_PROFILE_US`, `YAZZY_PROFILE_GB` | — | idem, avec `\n` littéraux |
 | `YAZZY_COMPANION_HOME` | `~/.config/yazzy-wireproxy` | config, `wg.conf`, `settings.json` |

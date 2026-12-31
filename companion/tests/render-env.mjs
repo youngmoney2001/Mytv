@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -212,6 +212,39 @@ try {
   const absent = loadDotEnv({ file: path.join(tmp, 'inexistant.env'), target, silent: true });
   assert.equal(absent.file, null, 'un .env absent ne casse pas le démarrage du compagnon');
   ok('le compagnon charge .env au démarrage : Render prioritaire, fichier en secours');
+
+  /* 8. YAZZY_ENV_FILE=none rend le compagnon hermétique au .env du dépôt */
+  const port = await freePort();
+  const sandbox = path.join(tmp, 'home-hermetique');
+  const child = spawn(process.execPath, [path.join(ROOT, 'companion/server.mjs')], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      YAZZY_ENV_FILE: 'none',
+      YAZZY_COMPANION_PORT: String(port),
+      YAZZY_COMPANION_HOME: sandbox,
+      YAZZY_COMPANION_TOKEN: '',
+      YAZZY_AUTOSTART: '0',
+      YAZZY_WIREPROXY_BIN: path.join(ROOT, 'companion/bin/wireproxy-demo.mjs'),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  try {
+    const deadline = Date.now() + 8000;
+    while (!/Compagnon Yazzy TV/.test(output) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((resolve) => { child.once('exit', resolve); setTimeout(resolve, 2000); });
+  }
+  assert.match(output, /Compagnon Yazzy TV/, 'le serveur démarre même sans .env');
+  assert.doesNotMatch(output, /Variables chargées depuis/, 'YAZZY_ENV_FILE=none n’ouvre aucun fichier');
+  assert.doesNotMatch(output, /Jeton du compagnon : activé/, 'aucun jeton hérité du .env du dépôt');
+  ok('YAZZY_ENV_FILE=none : le compagnon ignore le .env du dépôt (tests hermétiques)');
 
   console.log(`\n${checks} vérifications de l’injection des variables Render réussies.`);
 } finally {

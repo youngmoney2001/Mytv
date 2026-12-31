@@ -121,6 +121,8 @@ const healthPort = await freePort();
 const companion = spawn(process.execPath, [path.join(ROOT, 'companion', 'server.mjs')], {
   env: {
     ...process.env,
+    // Tests hermétiques : on n'hérite pas du .env du dépôt (jeton, profils, origines).
+    YAZZY_ENV_FILE: 'none',
     YAZZY_COMPANION_PORT: String(companionPort),
     YAZZY_COMPANION_HOME: path.join(tmp, 'home'),
     YAZZY_COMPANION_TOKEN: TOKEN,

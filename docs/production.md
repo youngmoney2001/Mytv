@@ -22,6 +22,8 @@ tu l'as demandé. Le dépôt doit rester **privé**.
 
 1. **Site statique** — `vite build` lit `.env` puis `.env.production` : les `VITE_*`
    sont compilées dans le bundle. Rien à saisir dans le tableau de bord.
+   (Si tu déploies plutôt l'image nginx racine : elle démarre sans compagnon et
+   relaie `/companion` seulement si `COMPANION_UPSTREAM` est défini.)
 2. **Compagnon (Docker)** — `companion/Dockerfile` copie `.env` et
    `.env.production` dans l'image ; `companion/lib/env.mjs` les charge au démarrage
    (`loadDotEnv`). Rien à saisir dans le tableau de bord.

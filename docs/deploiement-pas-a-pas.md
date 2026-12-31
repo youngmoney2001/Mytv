@@ -244,6 +244,37 @@ sans badge « Direct » : tout passe par le tunnel, ou rien ne s'affiche.
 
 ---
 
+## Cas particulier — Render a créé un « Web Service Docker » au lieu du site statique
+
+Symptôme, dans les logs du service :
+
+```text
+nginx: [emerg] host not found in upstream "companion:8787" in /etc/nginx/conf.d/default.conf:9
+```
+
+Cause : le service a été créé à la main (**New + → Web Service**, Dockerfile racine)
+au lieu de passer par le **Blueprint**. Ce Dockerfile est celui de `docker-compose.yml` :
+il relaie `/companion` vers un conteneur nommé `companion`, qui n'existe pas sur Render.
+
+**Solution recommandée** — supprimer ce service et utiliser le Blueprint :
+
+1. Render → ce service → **Settings** → descendre jusqu'à **Delete Web Service**.
+2. **New + → Blueprint** → dépôt `youngmoney2001/Mytv` → **Apply** (étapes 3 à 5).
+   Le site devient un **static site** : aucune nginx, aucun relais, l'application
+   appelle directement le compagnon via `VITE_COMPANION_URL` (déjà configuré).
+
+**Solution de secours** — garder le Web Service Docker : depuis la version actuelle
+du dépôt, l'image **démarre même sans compagnon** (proxy à variable + `resolver`).
+Deux variables suffisent à rétablir le relais :
+
+| Variable | Valeur |
+| --- | --- |
+| `COMPANION_UPSTREAM` | `https://<nom-réel-du-compagnon>.onrender.com` |
+| `NGINX_RESOLVER` | `8.8.8.8` |
+
+Sans `COMPANION_UPSTREAM`, `/companion` répond un `502` JSON explicite et
+l'application continue de fonctionner si `VITE_COMPANION_URL` est défini au build.
+
 ## Dépannage
 
 | Symptôme | Cause probable | Solution |
@@ -251,6 +282,7 @@ sans badge « Direct » : tout passe par le tunnel, ou rien ne s'affiche.
 | Le site affiche « Hors ligne » / « Compagnon injoignable » | `VITE_COMPANION_URL` ne pointe pas sur le bon service | Étape 5, encadré « services renommés » |
 | Erreur `401` dans le journal de l'application | `VITE_COMPANION_TOKEN` ≠ `YAZZY_COMPANION_TOKEN` | Mettre la même valeur dans `.env`, commit |
 | Compagnon en « deploying » sans fin | health check `/companion/ping` en échec | Logs : voir si le serveur écoute sur `$PORT` (`0.0.0.0:10000`) |
+| `host not found in upstream "companion:8787"` | Web Service Docker à la place du site statique | Section « Cas particulier » ci-dessus, ou `COMPANION_UPSTREAM` + `NGINX_RESOLVER` |
 | `POST /companion/start` → `502` | Wireproxy meurt au démarrage (port occupé, config refusée) | Journal de la page Tunnel ; corriger le `.conf` |
 | Tunnel actif mais site sans affiches | `VITE_TMDB_TOKEN` vide ou jeton v3 au lieu du `Bearer` | Étape 1, puis commit |
 | Séries sans liste d'épisodes | jeton TMDB absent : seules les saisons annoncées par Fluxora s'affichent | Étape 1 |
