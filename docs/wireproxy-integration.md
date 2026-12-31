@@ -163,6 +163,9 @@ Yazzy TV (React)                                     Compagnon (Node ≥ 20, san
 | `companion/Dockerfile` | image de déploiement : compile Wireproxy `v1.1.3` puis exécute le compagnon (Render, Fly.io, Docker) |
 | `scripts/install-wireproxy.sh` | `go install …@v1.1.3` (ou archive de release) **puis** `npm run companion` |
 | `render.yaml` | blueprint Render : compagnon Docker + site statique, jeton partagé, disque persistant |
+| `docker-compose.yml`, `Dockerfile`, `nginx.conf` | pile locale en une commande : application + compagnon, relais `/companion` par nginx |
+| `src/pages/Tunnel.tsx` | page « État du tunnel » : sortie, `/readyz`, handshake, trafic, bascule de profil |
+| `src/components/Layout.tsx` | pastille permanente dans la barre de navigation (🇺🇸 / 🇬🇧 / Direct) vers cette page |
 | `companion/lib/config.mjs` | validation du `wg-quick`, génération INI (WGConfig, ports, auth, `TunnelDomains`), masquage des secrets |
 | `companion/lib/proxy.mjs` | client SOCKS5 (RFC 1928/1929) + agent `http`/`https`, relais avec `Range` et redirections |
 | `companion/lib/process.mjs` | détection `wireproxy -v`, validation `-n`, spawn/supervision, attente des ports, `SIGTERM` |
@@ -241,7 +244,21 @@ Avec `TunnelDomains` (`config.go`, `router.go`), on tunnelise uniquement les dom
 
 ---
 
-## 6. Déploiement Render (résumé)
+## 6. Pile Docker locale (une commande)
+
+```bash
+cp .env.docker.example .env   # COMPANION_TOKEN obligatoire
+docker compose up --build     # app sur http://localhost:8080, compagnon sur companion:8787
+```
+
+- `Dockerfile` construit le SPA (`npm ci && npm run build`) puis sert `dist` avec nginx ;
+- `nginx.conf` relaie `/companion/*` vers `http://companion:8787` : pas d'appel `127.0.0.1` depuis
+  le navigateur, pas de CORS, et les gros segments HLS ne sont pas mis en tampon ;
+- `companion/Dockerfile` compile Wireproxy `v1.1.3` et lance `node companion/server.mjs` ;
+- le volume `companion-data` conserve `profiles/*.conf`, `wireproxy.conf` et `settings.json` ;
+- `depends_on: condition: service_healthy` attend `/companion/ping` avant de démarrer le site.
+
+## 7. Déploiement Render (résumé)
 
 ```bash
 # build local de l'image utilisée par Render
@@ -259,7 +276,7 @@ docker build -f companion/Dockerfile -t yazzy-companion .
 > ⚠️ Un compagnon exposé publiquement est un relais sortant : protège-le par le jeton, et pour un
 > usage large place une authentification devant le service (Private Service, Cloudflare Access).
 
-## 7. Sources (dépôt `windtf/wireproxy`)
+## 8. Sources (dépôt `windtf/wireproxy`)
 
 - [README.md](https://github.com/windtf/wireproxy/blob/master/README.md) — usage, options CLI, config complète, health endpoint
 - [UseWithVPN.md](https://github.com/windtf/wireproxy/blob/master/UseWithVPN.md) — intégration navigateur Firefox par conteneurs + proxy

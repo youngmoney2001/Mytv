@@ -162,7 +162,27 @@ donc lisible par un utilisateur déterminé ; pour une exposition publique large
 authentification devant le service (Render Private Service, Cloudflare Access, ou un vrai
 back-end avec comptes). En local, garde `YAZZY_COMPANION_HOST=127.0.0.1`.
 
-## 7. Limites connues
+## 7. Pile Docker complète (application + compagnon)
+
+Le `docker-compose.yml` à la racine démarre les deux services en une commande :
+
+```bash
+cp .env.docker.example .env      # COMPANION_TOKEN obligatoire
+docker compose up --build        # application sur http://localhost:8080
+```
+
+| Service | Image | Rôle |
+| --- | --- | --- |
+| `app` | `Dockerfile` (build Vite + nginx) | sert le SPA et relaie `/companion/*` vers `companion:8787` |
+| `companion` | `companion/Dockerfile` (Go + Node) | profils WireGuard, tunnel et relais des flux, volume `companion-data:/data` |
+
+Variables lues depuis `.env` : `COMPANION_TOKEN` (obligatoire), `COMPANION_ALLOWED_ORIGINS`
+(défaut `http://localhost:8080`), `YAZZY_AUTOSTART`, `YAZZY_PROFILE_US_B64`,
+`YAZZY_PROFILE_GB_B64`, `VITE_TMDB_TOKEN`. L’application est compilée avec
+`VITE_COMPANION_TOKEN` (même valeur) et une URL relative, donc aucun CORS n’est nécessaire.
+Le port `127.0.0.1:8787` reste publié pour configurer le proxy du navigateur ou déboguer.
+
+## 8. Limites connues
 
 - Les **iframes** (lecteur Fluxora) ne peuvent pas être redirigées par JavaScript : il faut
   configurer le proxy HTTP du navigateur (`127.0.0.1:25345`) pour les tunneliser aussi.

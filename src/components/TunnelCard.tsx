@@ -54,7 +54,7 @@ function countryFlag(code: string): string {
   return map[code] ?? '🌍';
 }
 
-export function TunnelCard() {
+export function TunnelCard({ onOpenTunnel }: { onOpenTunnel?: () => void }) {
   const {
     tunnel, saveTunnel, tunnelRunning, setTunnelRunning, tunnelExit, setTunnelExit, notify,
   } = useStore();
@@ -545,6 +545,11 @@ export function TunnelCard() {
         <Button type="button" variant="ghost" className="btn btn-secondary" onClick={() => void loadStatus()} disabled={busy !== ''}>
           <FaSyncAlt /> {busy === 'status' ? 'Actualisation…' : 'Actualiser'}
         </Button>
+        {onOpenTunnel ? (
+          <Button type="button" variant="ghost" className="btn btn-secondary" onClick={onOpenTunnel}>
+            <FaGlobeAmericas /> État du tunnel
+          </Button>
+        ) : null}
       </div>
 
       {error ? <div className="inline-note tunnel-error"><FaExclamationTriangle /><span>{error}</span></div> : null}

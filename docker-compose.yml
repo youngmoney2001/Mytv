@@ -1,0 +1,70 @@
+# Yazzy TV + compagnon Wireproxy, en une commande :
+#
+#   cp .env.docker.example .env      # puis renseigner COMPANION_TOKEN (et les profils si besoin)
+#   docker compose up --build        # → http://localhost:8080
+#
+# Services :
+#   app        : build Vite servi par nginx, relaie /companion vers le compagnon
+#   companion  : Node + Wireproxy (profils WireGuard US/UK, tunnel, relais des flux)
+#
+# Arrêt : docker compose down          Suppression des profils : docker compose down -v
+
+name: yazzy-tv
+
+services:
+  companion:
+    build:
+      context: .
+      dockerfile: companion/Dockerfile
+    image: yazzy-tv-companion:local
+    restart: unless-stopped
+    environment:
+      YAZZY_COMPANION_HOST: 0.0.0.0
+      YAZZY_COMPANION_HOME: /data
+      # Jeton partagé avec l'application : obligatoire (le compagnon est un relais).
+      YAZZY_COMPANION_TOKEN: ${COMPANION_TOKEN:?Définis COMPANION_TOKEN dans .env (voir .env.docker.example)}
+      # Origine de l'application : le navigateur envoie http://localhost:8080.
+      YAZZY_COMPANION_ALLOWED_ORIGINS: ${COMPANION_ALLOWED_ORIGINS:-http://localhost:8080}
+      # Démarre le tunnel au boot du conteneur (profil actif du volume).
+      YAZZY_AUTOSTART: ${YAZZY_AUTOSTART:-1}
+      # Amorçage de profils sans interface (base64 du fichier wg-quick).
+      YAZZY_PROFILE_US_B64: ${YAZZY_PROFILE_US_B64:-}
+      YAZZY_PROFILE_GB_B64: ${YAZZY_PROFILE_GB_B64:-}
+      YAZZY_COMPANION_VERBOSE: ${YAZZY_COMPANION_VERBOSE:-}
+    volumes:
+      # Profils WireGuard + wireproxy.conf (clés privées en 0600).
+      - companion-data:/data
+    ports:
+      # Accès direct facultatif (debug, configuration du proxy du navigateur).
+      - "127.0.0.1:8787:10000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const t=process.env.YAZZY_COMPANION_TOKEN||'';fetch('http://127.0.0.1:'+(process.env.PORT||10000)+'/companion/ping',{headers:t?{'x-yazzy-token':t}:{}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # URL vide : l'application appelle /companion, relayé par nginx.
+        VITE_COMPANION_URL: ""
+        VITE_COMPANION_TOKEN: ${COMPANION_TOKEN:?Définis COMPANION_TOKEN dans .env}
+        VITE_TMDB_TOKEN: ${VITE_TMDB_TOKEN:-}
+    image: yazzy-tv:local
+    restart: unless-stopped
+    depends_on:
+      companion:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+volumes:
+  companion-data:
+    driver: local

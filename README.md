@@ -16,6 +16,7 @@ Application web de streaming et de TV construite avec React 19, Vite et TypeScri
 - Lecteur HLS avec hls.js et lecture native lorsque le navigateur la prend en charge.
 - Saisons et épisodes pour les séries Xtream, radios musicales, favoris, recherche et historique des téléchargements.
 - Téléchargement des fichiers directs MP4/MP3 lorsque le serveur autorise l’accès depuis le navigateur.
+- **Page « État du tunnel »** : pastille permanente dans la barre de navigation (🇺🇸/🇬🇧 ou « Direct ») et page dédiée avec IP de sortie, `/readyz`, dernier handshake, trafic échangé, bascule de profil et rappel de ce qui passe — ou non — par le tunnel.
 - **Tunnel multi-serveurs natif (Wireproxy)** : un compagnon piloté depuis Paramètres démarre [Wireproxy](https://github.com/windtf/wireproxy) (client WireGuard en espace utilisateur), gère plusieurs profils WireGuard et bascule 🇺🇸 États-Unis ↔ 🇬🇧 Royaume-Uni en un clic. Playlists, API Xtream et segments HLS sortent par le serveur actif, avec vérification du pays de sortie et auto-démarrage au lancement de l’application.
 
 ## Interface
@@ -65,6 +66,19 @@ profil avec `wireproxy -n`, démarre le proxy HTTP `127.0.0.1:25345` et le proxy
 `127.0.0.1:25344`, et vérifie l’IP de sortie. Détails : [`docs/wireproxy-integration.md`](docs/wireproxy-integration.md)
 et [`companion/README.md`](companion/README.md).
 
+**Docker en une commande.** L’application et le compagnon démarrent ensemble, avec nginx qui relaie
+`/companion` (aucun appel `127.0.0.1` côté navigateur) :
+
+```bash
+cp .env.docker.example .env     # renseigner COMPANION_TOKEN (openssl rand -hex 32)
+docker compose up --build       # → http://localhost:8080
+docker compose down             # arrêt ; « down -v » supprime aussi les profils
+```
+
+Les profils WireGuard et `wireproxy.conf` vivent dans le volume `companion-data`. Le tunnel démarre
+seul (`YAZZY_AUTOSTART=1`) si un profil est présent, et l’onglet **Tunnel** (pastille dans la barre
+de navigation) affiche l’état, le pays de sortie et permet la bascule US/UK.
+
 **Déploiement Render.** Le fichier [`render.yaml`](render.yaml) crée deux services : l’application
 statique et le compagnon en Docker (`companion/Dockerfile`, qui compile Wireproxy `v1.1.3`).
 Renseigner `VITE_COMPANION_URL` (`https://<compagnon>.onrender.com/companion`),
@@ -111,6 +125,7 @@ Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisse
 npm run typecheck
 npm run build
 npm run companion:test   # 16 vérifications du compagnon (jeton, profils US/UK, tunnel, relais, sortie US)
+docker compose config   # validation de la pile Docker (application + compagnon)
 ```
 
 `npm run companion:demo` démarre le compagnon avec un faux Wireproxy (`companion/bin/wireproxy-demo.mjs`)

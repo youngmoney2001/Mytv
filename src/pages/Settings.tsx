@@ -13,7 +13,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-export function Settings() {
+export function Settings({ go }: { go?: (page: 'tunnel') => void }) {
   const { xtream, saveXtream, tokenMissing, m3u, addM3u, removeM3u, notify } = useStore();
   const [server, setServer] = useState('');
   const [username, setUsername] = useState('');
@@ -126,7 +126,7 @@ export function Settings() {
             {xtream ? <div className="connected-source"><span className="status-dot" /><span>Source active : <strong>{xtream.server}</strong> · {xtream.username}</span></div> : null}
           </Card>
 
-          <TunnelCard />
+          <TunnelCard onOpenTunnel={() => go?.('tunnel')} />
 
           <Card className="card-box shadow-none">
             <h3><FaLink className="title-icon" /> Playlists M3U</h3>

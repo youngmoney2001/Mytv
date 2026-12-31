@@ -13,7 +13,9 @@
     "companion:demo": "YAZZY_WIREPROXY_BIN=./companion/bin/wireproxy-demo.mjs node companion/server.mjs",
     "companion:test": "node companion/tests/smoke.mjs",
     "tunnel:setup": "bash scripts/install-wireproxy.sh",
-    "tunnel:install": "bash scripts/install-wireproxy.sh --install-only"
+    "tunnel:install": "bash scripts/install-wireproxy.sh --install-only",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
