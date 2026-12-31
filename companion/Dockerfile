@@ -24,6 +24,13 @@ COPY --from=wireproxy /out/wireproxy /usr/local/bin/wireproxy
 WORKDIR /app
 COPY companion/ ./companion/
 
+# Tests du compagnon exécutés à la construction de l'image (sans réseau externe :
+# ils utilisent le faux Wireproxy de companion/bin et des ports éphémères).
+# Un échec bloque le déploiement Render.
+RUN node companion/tests/smoke.mjs \
+    && node companion/tests/streams-probe.mjs \
+    && echo 'tests du compagnon OK'
+
 ENV NODE_ENV=production \
     YAZZY_COMPANION_HOST=0.0.0.0 \
     YAZZY_COMPANION_HOME=/data \

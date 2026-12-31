@@ -33,7 +33,8 @@ services:
         value: 0.0.0.0
       - key: YAZZY_COMPANION_HOME
         value: /data
-      # Démarre le tunnel tout seul au démarrage du conteneur (US ou GB).
+      # Le tunnel doit toujours être actif : démarrage automatique au boot du
+      # conteneur (mettre "0" uniquement pour une machine de test).
       - key: YAZZY_AUTOSTART
         value: "1"
       - key: YAZZY_COMPANION_TOKEN
@@ -49,7 +50,8 @@ services:
   - type: web
     name: yazzy-tv
     runtime: static
-    buildCommand: npm ci && npm run build
+    # Les tests (typecheck, compagnon, HLS, sondage) bloquent le déploiement en cas d'échec.
+    buildCommand: npm ci && npm run verify:deploy && npm run build
     staticPublishPath: ./dist
     autoDeploy: true
     envVars:

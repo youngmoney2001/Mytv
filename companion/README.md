@@ -10,7 +10,7 @@ privée WireGuard ni choisir un proxy depuis JavaScript. Ce petit service local 
 - il expose un **relais** que Yazzy TV utilise pour faire sortir ses flux (playlists,
   API Xtream, segments HLS) par une IP **américaine** ;
 - il vérifie le pays de sortie (`US` / `GB`) et prévient l'interface sinon ;
-- il peut démarrer le tunnel tout seul au boot du serveur (`YAZZY_AUTOSTART=1`), utile sur Render.
+- il démarre le tunnel tout seul au boot du serveur (actif par défaut, `YAZZY_AUTOSTART=0` pour le désactiver), utile sur Render.
 
 ```text
 Yazzy TV (React)  ──/companion/*──►  compagnon (127.0.0.1:8787)
@@ -89,7 +89,7 @@ Au démarrage, le compagnon :
 4. lance `wireproxy -c <conf> -i 127.0.0.1:9080 -s` et attend que les ports répondent ;
 5. interroge `/readyz`, `/metrics`, puis `https://ipinfo.io/json` **à travers le tunnel**
    pour confirmer le pays de sortie ;
-6. avec `YAZZY_AUTOSTART=1`, démarre le tunnel immédiatement (sans intervention de l'interface).
+6. démarre le tunnel immédiatement (trois tentatives espacées de 5 s), sauf `YAZZY_AUTOSTART=0` ou mode démonstration.
 
 ## 4. API (loopback uniquement)
 
@@ -115,7 +115,7 @@ Variables d'environnement :
 | `PORT` / `YAZZY_COMPANION_PORT` | `8787` | port d'écoute (Render impose `PORT`) |
 | `YAZZY_COMPANION_HOST` | `127.0.0.1` | `0.0.0.0` en conteneur/hébergement |
 | `YAZZY_COMPANION_TOKEN` | — | jeton exigé (`x-yazzy-token`, `Bearer` ou `?token=` sur `/proxy`) |
-| `YAZZY_AUTOSTART` | — | `1` : démarre le tunnel au boot du compagnon |
+| `YAZZY_AUTOSTART` | `1` | `0` : n'auto-démarre pas le tunnel (défaut : activé) |
 | `YAZZY_PROFILE_US_B64`, `YAZZY_PROFILE_GB_B64` | — | profils amorcés depuis l'environnement (base64 du `.conf`) |
 | `YAZZY_PROFILE_US`, `YAZZY_PROFILE_GB` | — | idem, avec `\n` littéraux |
 | `YAZZY_COMPANION_HOME` | `~/.config/yazzy-wireproxy` | config, `wg.conf`, `settings.json` |

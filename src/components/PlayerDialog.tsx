@@ -105,7 +105,6 @@ export function PlayerDialog() {
             <DialogTitle className="modal-title">{player.title}</DialogTitle>
             <DialogDescription className="sr-only">Lecteur externe pour {player.title}</DialogDescription>
             <Badge variant="outline" className="source-tag">Lecteur externe</Badge>
-            {player.isLive ? <span className="live-label"><span className="live-dot" />Direct</span> : null}
             <Button asChild variant="secondary" size="sm" className="btn btn-secondary btn-sm">
               <a href={embedUrl} target="_blank" rel="noopener noreferrer" title="Ouvrir le lecteur externe dans un nouvel onglet"><FaExternalLinkAlt /> Onglet</a>
             </Button>
@@ -127,7 +126,7 @@ export function PlayerDialog() {
             </div>
             <div className="player-bar">
               <span className="player-status">Lecture du lecteur externe</span>
-              <span className="hint player-url">Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la pub puis clique Réessayer ou Onglet pour ouvrir le lecteur externe dans un nouvel onglet.</span>
+              <span className="hint player-note">Lecteur externe intégré. S’il ne démarre pas : ferme la publicité, puis « Réessayer » ou « Onglet ».</span>
             </div>
           </div>
         </DialogContent>
@@ -145,8 +144,6 @@ export function PlayerDialog() {
         <div className="modal-head">
           <DialogTitle className="modal-title">{player.title}</DialogTitle>
           <DialogDescription className="sr-only">Lecteur pour {player.title}</DialogDescription>
-          {player.isLive ? <span className="live-label"><span className="live-dot" />Direct</span> : null}
-          {tunnelRunning && isTunnelActive() ? <span className="tunnel-badge">Tunnel US</span> : null}
           {!player.isLive ? <Button type="button" variant="secondary" size="sm" className="btn btn-secondary btn-sm" onClick={handleDownload} disabled={busy}><FaDownload /> {busy ? '…' : 'Télécharger'}</Button> : null}
           <DialogClose asChild>
             <Button type="button" variant="ghost" size="icon" className="icon-button" aria-label="Fermer"><FaTimes /></Button>
@@ -160,7 +157,6 @@ export function PlayerDialog() {
           </div>
           <div className="player-bar">
             <span className={`player-status ${state === 'error' ? 'err' : ''}`}>{state === 'playing' ? 'Lecture en cours' : state === 'loading' ? 'Chargement…' : 'Hors ligne'}</span>
-            <span className="hint player-url">{player.url}</span>
           </div>
         </div>
       </DialogContent>

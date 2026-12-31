@@ -49,15 +49,15 @@ export function Layout({ page, setPage, query, onQueryChange, onSearch, children
     if (!tunnelStatus) {
       return {
         state: 'off',
-        label: 'Direct',
-        title: 'Compagnon Wireproxy injoignable : les flux sortent en direct. Clique pour l’état du tunnel.',
+        label: 'Hors ligne',
+        title: 'Compagnon Wireproxy injoignable : aucune lecture possible, Yazzy TV ne bascule pas en direct. Clique pour l’état du tunnel.',
       };
     }
     if (!tunnelRunning) {
       return {
         state: 'idle',
-        label: 'Direct',
-        title: `Tunnel arrêté${tunnelStatus.activeProfile ? ` (profil ${tunnelStatus.activeProfile.name})` : ''} : les flux sortent en direct.`,
+        label: 'Relance…',
+        title: `Tunnel arrêté${tunnelStatus.activeProfile ? ` (profil ${tunnelStatus.activeProfile.name})` : ''} : Yazzy TV le relance automatiquement, aucune bascule en direct.`,
       };
     }
     const country = tunnelExit?.country;
@@ -124,7 +124,7 @@ export function Layout({ page, setPage, query, onQueryChange, onSearch, children
             {downloads.length ? <span className="download-count">{downloads.length}</span> : null}
           </Button>
           <Button
-            className={`tunnel-pill tunnel-pill-${tunnelPill.state} ${tunnel.enabled ? '' : 'is-muted'}`}
+            className={`tunnel-pill tunnel-pill-${tunnelPill.state}`}
             onClick={() => navigate('tunnel')}
             title={tunnelPill.title}
             aria-label={`État du tunnel : ${tunnelPill.title}`}

@@ -146,3 +146,68 @@ débloque des flux que le navigateur ne pouvait pas lire directement (CORS ou g�
 | `npm run test:streams` | auto-test du sondage de flux (verdicts direct / CORS / tunnel) |
 | `npm run test:tunnel` | les trois suites ci-dessus d'affilée |
 | `npm run streams:check` | disponibilité réelle des chaînes, depuis ta connexion |
+| `npm run verify:deploy` | typecheck + les trois suites (exécuté par le build Render, bloquant) |
+| `npm run deploy:check` | préflight complet : Node ≥ 20, typecheck, tests, build, jeton, `docker-compose.yml` |
+| `npm run verify:render` | après publication : site, jeton, Wireproxy, profil, tunnel actif, sortie US, relais |
+
+---
+
+## 6. Vérifier un déploiement Render
+
+Deux barrières, puis une preuve.
+
+**Pendant le build** (aucune intervention) :
+
+1. service statique — `npm ci && npm run verify:deploy && npm run build` : si le typecheck, une suite
+   du compagnon, le HLS ou le sondage échoue, Render annule le déploiement ;
+2. service compagnon — l'image exécute `companion/tests/smoke.mjs` et `streams-probe.mjs` pendant sa
+   construction (faux Wireproxy de `companion/bin`, ports éphémères, pas de réseau externe).
+
+**Au démarrage** : le compagnon lance Wireproxy immédiatement (`YAZZY_AUTOSTART` actif par défaut,
+trois tentatives espacées de 5 s), et `/companion/ping` sert de health check Render. Si le tunnel ne
+démarre pas, le service reste « unhealthy » au lieu de servir un relais mort.
+
+**Après publication** :
+
+```bash
+npm run verify:render -- \
+  --site https://<site>.onrender.com \
+  --companion https://<compagnon>.onrender.com \
+  --token "$COMPANION_TOKEN" \
+  --expect-country US
+```
+
+Le script enchaîne dix contrôles et sort en code 1 au premier échec :
+
+| Contrôle | Attendu |
+| --- | --- |
+| site accessible | HTTP 200, HTML contenant « Yazzy » |
+| `/companion/ping` | 200, Wireproxy présent |
+| statut du compagnon | jeton accepté (401 sinon), version, répertoire |
+| Wireproxy installé | `installed: true` et version `v1.1.3` |
+| profil WireGuard | au moins un profil, actif `US` |
+| auto-démarrage | `YAZZY_AUTOSTART` actif |
+| tunnel actif | `running: true` (le script lance `POST /start` si besoin) |
+| pays de sortie | `US` (ou le pays de `--expect-country`) |
+| relais de flux | `GET /companion/proxy?url=…` renvoie du contenu via `socks5` |
+
+Exemple exécuté ici, contre un compagnon local (faux Wireproxy + point de sortie simulé en US) :
+
+```text
+✓ site accessible — HTTP 200 · 904 octets
+✓ /companion/ping — wireproxy présent · tunnel arrêté
+✓ statut du compagnon — v0.2.0 · /tmp/rv-home
+✓ Wireproxy installé — wireproxy-demo 0.1.0
+✓ profil WireGuard — 1 profil(s) · actif US
+✓ auto-démarrage activé — YAZZY_AUTOSTART
+✓ tunnel démarré par la vérification — Tunnel actif : la sortie est bien aux États-Unis.
+✓ tunnel actif — profil US Render
+✓ pays de sortie — US · 198.51.100.23 · Ashburn
+✓ relais de flux — http://127.0.0.1:9133/hello → 8 octets via socks5:25386
+
+Déploiement vérifié : 10 contrôles réussis.
+```
+
+Ce qui reste impossible à certifier depuis un environnement sans compte Render : l'IP réelle du
+serveur WireGuard et la lecture d'un flux IPTV public (egress filtré). Ces deux points se valident
+avec `npm run verify:render` et `npm run streams:check` lancés depuis une machine qui a le réseau.

@@ -12,6 +12,7 @@ import {
   setTunnelActive,
   startTunnel,
   stopTunnel,
+  suspendTunnel,
   tunnelHealth,
   tunnelScopeLabel,
   type TunnelProfile,
@@ -115,11 +116,14 @@ export function Tunnel({ go }: { go?: (page: 'settings') => void }) {
     setError('');
     try {
       await stopTunnel();
+      // Le tunnel est permanent : un arrêt manuel le suspend deux minutes,
+      // puis Yazzy TV le relance automatiquement.
+      suspendTunnel(120000);
       setTunnelRunning(false);
       setTunnelExit(null);
       setTunnelActive(false);
       setHealth(null);
-      notify('Tunnel arrêté : les flux repassent en direct.');
+      notify('Tunnel arrêté manuellement : Yazzy TV le relance dans deux minutes.');
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -274,7 +278,7 @@ export function Tunnel({ go }: { go?: (page: 'settings') => void }) {
         </Card>
         <Card className="card-box tunnel-metric shadow-none">
           <span className="tunnel-metric-label">Flux routés</span>
-          <span className="tunnel-metric-value tunnel-metric-value-sm">{tunnel.enabled ? (tunnel.fullTunnel ? 'Tous' : 'Sélectif') : 'Aucun'}</span>
+          <span className="tunnel-metric-value tunnel-metric-value-sm">{tunnel.fullTunnel ? 'Tous' : 'Sélectif'}</span>
           <span className="hint">{routed}</span>
         </Card>
       </div>
@@ -336,7 +340,7 @@ export function Tunnel({ go }: { go?: (page: 'settings') => void }) {
           <li>Fichiers MP4 progressifs lus via le relais (requêtes <code>Range</code> conservées)</li>
         </ul>
         <p className="hint">
-          Restent en direct : l’interface, les affiches TMDB et les iframes externes (Fluxora), car un
+          Ne passent pas par le tunnel : l’interface, les affiches TMDB et les iframes externes (Fluxora), car un
           navigateur n’applique pas de proxy depuis JavaScript. Pour les iframes, configure le proxy HTTP
           du navigateur sur <code>127.0.0.1:{tunnelStatus?.settings.httpPort ?? tunnel.httpPort}</code>.
         </p>

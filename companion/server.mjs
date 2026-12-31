@@ -43,7 +43,11 @@ import { WireproxyManager } from './lib/process.mjs';
 const PORT = Number(process.env.PORT || process.env.YAZZY_COMPANION_PORT || 8787);
 const HOST = process.env.YAZZY_COMPANION_HOST || '127.0.0.1';
 const TOKEN = (process.env.YAZZY_COMPANION_TOKEN || '').trim();
-const AUTOSTART = /^(1|true|yes|on)$/i.test(process.env.YAZZY_AUTOSTART || '');
+// Le tunnel est permanent : il démarre avec le compagnon sauf demande explicite
+// du contraire (YAZZY_AUTOSTART=0), par exemple pour une machine de test.
+const AUTOSTART = process.env.YAZZY_AUTOSTART === undefined
+  ? true
+  : /^(1|true|yes|on)$/i.test(process.env.YAZZY_AUTOSTART);
 // Répertoire de travail : `YAZZY_COMPANION_HOME` (Render) sinon ~/.config/yazzy-wireproxy.
 const HOME = process.env.YAZZY_COMPANION_HOME
   || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'yazzy-wireproxy');
@@ -742,26 +746,37 @@ server.listen(PORT, HOST, async () => {
   if (TOKEN) console.log('Jeton du compagnon : activé (x-yazzy-token).');
   else if (HOST !== '127.0.0.1') console.warn('⚠️  Écoute réseau sans YAZZY_COMPANION_TOKEN : compagnon exposé.');
 
-  if (AUTOSTART && store.active && manager.installed) {
-    try {
-      const built = await writeAndValidate(settings, { restartIfRunning: false });
-      if (!built.ok) throw new Error(built.output || 'configuration refusée');
-      await manager.start({
-        configPath: CONFIG_PATH,
-        healthPort: settings.healthPort,
-        waitPorts: [settings.httpPort, settings.socks5Port],
-      });
-      if (!manager.running) {
-        json(res, 502, {
-          error: 'Wireproxy n’est pas resté actif après le démarrage.',
-          hint: manager.logs.slice(-5).join(' | '),
+  if (!AUTOSTART) {
+    console.log('Auto-démarrage désactivé (YAZZY_AUTOSTART=0) : le tunnel devra être lancé depuis l’application.');
+  } else if (/wireproxy-demo/i.test(`${manager.version} ${manager.bin}`)) {
+    console.warn('Mode démonstration : auto-démarrage ignoré (les proxys de démo ne tunnelisent rien).');
+  } else if (!store.active) {
+    console.warn('Auto-démarrage : aucun profil WireGuard enregistré (importe un .conf dans Paramètres).');
+  } else if (!manager.installed) {
+    console.warn('Auto-démarrage : binaire Wireproxy absent (voir scripts/install-wireproxy.sh).');
+  } else {
+    // Le tunnel est permanent : on insiste trois fois, un hébergement peut
+    // mettre quelques secondes à disposer du réseau.
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        const built = await writeAndValidate(settings, { restartIfRunning: false });
+        if (!built.ok) throw new Error(built.output || 'configuration refusée');
+        await manager.start({
+          configPath: CONFIG_PATH,
+          healthPort: settings.healthPort,
+          waitPorts: [settings.httpPort, settings.socks5Port],
         });
-        return;
+        if (!manager.running) throw new Error(manager.logs.slice(-3).join(' | ') || 'Wireproxy est tombé');
+        const exit = await measureExit(true);
+        console.log(
+          `Auto-démarrage : tunnel actif après ${attempt} tentative(s) `
+          + `(profil « ${store.active.name} », sortie ${exit?.country || 'non vérifiée'}).`,
+        );
+        break;
+      } catch (error) {
+        console.warn(`Auto-démarrage, tentative ${attempt}/3 échouée : ${error.message}`);
+        if (attempt < 3) await new Promise((resolve) => { setTimeout(resolve, 5000); });
       }
-      const exit = await measureExit(true);
-      console.log(`Auto-démarrage : tunnel actif (${store.active.name}, sortie ${exit?.country || 'inconnue'}).`);
-    } catch (error) {
-      console.warn(`Auto-démarrage impossible : ${error.message}`);
     }
   }
 });

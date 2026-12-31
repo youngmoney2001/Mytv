@@ -16,6 +16,7 @@ import {
   setTunnelActive,
   startTunnel,
   stopTunnel,
+  suspendTunnel,
   tunnelScopeLabel,
   type TunnelConfigInput,
   type TunnelExit,
@@ -266,10 +267,13 @@ export function TunnelCard({ onOpenTunnel }: { onOpenTunnel?: () => void }) {
     setError('');
     try {
       await stopTunnel();
+      // Le tunnel est permanent : un arrêt manuel le suspend deux minutes,
+      // puis Yazzy TV le relance automatiquement.
+      suspendTunnel(120000);
       setTunnelRunning(false);
       setTunnelExit(null);
       setTunnelActive(false);
-      notify('Tunnel arrêté : les flux repassent en direct.');
+      notify('Tunnel arrêté manuellement : Yazzy TV le relance dans deux minutes.');
       await loadStatus(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -506,31 +510,14 @@ export function TunnelCard({ onOpenTunnel }: { onOpenTunnel?: () => void }) {
         </div>
       </details>
 
-      <label className="tunnel-toggle">
-        <input
-          type="checkbox"
-          checked={tunnel.autoStart}
-          onChange={(event) => saveTunnel({ ...tunnel, autoStart: event.target.checked })}
-        />
+      <div className="inline-note tunnel-state tunnel-state-pret">
+        <FaShieldAlt />
         <span>
-          <strong>Démarrer le tunnel au lancement de l’application</strong> — l’application appelle le compagnon
-          dès l’ouverture pour activer le profil {tunnel.preferredCountry === 'GB' ? '🇬🇧 britannique' : '🇺🇸 américain'}.
+          <strong>Tunnel permanent.</strong> {tunnelScopeLabel({ ...tunnel, tunnelDomains: settingsPayload.tunnelDomains ?? [] })} —
+          Yazzy TV relance automatiquement Wireproxy s’il s’arrête, et ne bascule jamais en direct.
           {status?.companion.autostart ? ' Le compagnon hébergé démarre aussi son tunnel tout seul (YAZZY_AUTOSTART).' : ''}
         </span>
-      </label>
-
-      <label className="tunnel-toggle">
-        <input
-          type="checkbox"
-          checked={tunnel.enabled}
-          onChange={(event) => {
-            const enabled = event.target.checked;
-            saveTunnel({ ...tunnel, enabled });
-            setTunnelActive(enabled && tunnelRunning);
-          }}
-        />
-        <span><strong>Router les flux par le tunnel</strong> — {tunnelScopeLabel({ ...tunnel, tunnelDomains: settingsPayload.tunnelDomains ?? [] })}.</span>
-      </label>
+      </div>
 
       <div className="form-actions">
         <Button type="button" variant="default" className="btn btn-primary" onClick={handleStart} disabled={busy !== ''}>

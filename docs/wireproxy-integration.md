@@ -202,7 +202,7 @@ par le navigateur.
 **Auto-démarrage** — deux niveaux complémentaires :
 1. côté application (`autoStart` dans les préférences) : au lancement, elle interroge le compagnon
    et appelle `POST /companion/start` si un profil existe et que le tunnel est arrêté ;
-2. côté compagnon (`YAZZY_AUTOSTART=1`) : le tunnel est établi dès le démarrage du service, ce qui
+2. côté compagnon (`YAZZY_AUTOSTART`, actif par défaut) : le tunnel est établi dès le démarrage du service (trois tentatives), ce qui
    est indispensable sur un hébergeur où personne ne peut cliquer (Render).
 
 **Déploiement Render** (`render.yaml`) — l'application est un site statique, le compagnon un
@@ -243,7 +243,7 @@ Avec `TunnelDomains` (`config.go`, `router.go`), on tunnelise uniquement les dom
 6. `GET /companion/exit` renvoie `country: "US"` et l'interface affiche « sortie États-Unis » ; sinon un avertissement nomme le pays détecté.
 7. `npm run companion:test` : 16/16 vérifications (jeton, profils US/UK, permissions `0600`, bascule de profil, démarrage, relais `Range`, redirections, sortie US simulée, arrêt).
 8. Bascule US → UK : `POST /companion/profiles/activate`, `wireproxy.conf` référence le nouveau profil, `/status` renvoie `activeProfile.country = "GB"`.
-9. Sur Render : `/companion/ping` répond `200` (health check), le site reçoit `VITE_COMPANION_URL` + `VITE_COMPANION_TOKEN`, et le tunnel démarre seul (`YAZZY_AUTOSTART=1`).
+9. Sur Render : `/companion/ping` répond `200` (health check), le site reçoit `VITE_COMPANION_URL` + `VITE_COMPANION_TOKEN`, et le tunnel démarre seul (`YAZZY_AUTOSTART`, actif par défaut). Le build Render exécute `npm run verify:deploy` (typecheck + trois suites) et l'image du compagnon ses tests ; `npm run verify:render` contrôle ensuite le déploiement publié.
 
 ---
 
@@ -274,7 +274,7 @@ docker build -f companion/Dockerfile -t yazzy-companion .
 | Service Render | Runtime | Commande | Variables clés |
 | --- | --- | --- | --- |
 | `yazzy-tv` | static | `npm ci && npm run build` | `VITE_COMPANION_URL`, `VITE_COMPANION_TOKEN`, `VITE_TMDB_TOKEN` |
-| `yazzy-tv-companion` | docker (`companion/Dockerfile`) | `node companion/server.mjs` | `YAZZY_COMPANION_TOKEN`, `YAZZY_COMPANION_ALLOWED_ORIGINS`, `YAZZY_AUTOSTART=1`, `YAZZY_PROFILE_*_B64` |
+| `yazzy-tv-companion` | docker (`companion/Dockerfile`) | `node companion/server.mjs` | `YAZZY_COMPANION_TOKEN`, `YAZZY_COMPANION_ALLOWED_ORIGINS`, `YAZZY_AUTOSTART` (défaut `1`), `YAZZY_PROFILE_*_B64` |
 
 > ⚠️ Un compagnon exposé publiquement est un relais sortant : protège-le par le jeton, et pour un
 > usage large place une authentification devant le service (Private Service, Cloudflare Access).

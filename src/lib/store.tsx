@@ -5,12 +5,14 @@ import { fluxoraEmbedUrl } from './fluxora';
 import {
   checkTunnelExit,
   ensureTunnelStarted,
+  isTunnelSuspended,
   loadTunnelPrefs,
   lastTunnelExit,
   onTunnelLost,
   refreshTunnel,
   saveTunnelPrefs,
   setTunnelActive,
+  startTunnel,
   type TunnelExit,
   type TunnelPrefs,
   type TunnelStatus,
@@ -133,6 +135,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const tunnelRequest = useRef(0);
   // Évite d'interroger le service de géolocalisation à chaque rafraîchissement.
   const exitProbe = useRef(0);
+  // Évite de relancer le tunnel en boucle si le démarrage échoue.
+  const restartAttempt = useRef(0);
   const refreshTunnelStatus = useCallback(async () => {
     const requestId = ++tunnelRequest.current;
     const status = await refreshTunnel(tunnel);
@@ -156,6 +160,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (running && tunnel.requireUs && exit && !exit.us && !exit.error) {
       setToast(`Tunnel actif mais sortie en ${exit.countryName || exit.country} : choisis un serveur américain.`);
     }
+
+    // Le tunnel est permanent : s'il s'est arrêté (redémarrage du compagnon,
+    // réseau, Wireproxy tué), on le relance, sauf arrêt manuel récent.
+    const canRestart = Boolean(
+      status
+      && !running
+      && status.wireproxy.installed
+      && status.activeProfile
+      && !status.companion.demo
+      && !isTunnelSuspended(),
+    );
+    if (canRestart && Date.now() - restartAttempt.current > 45000) {
+      restartAttempt.current = Date.now();
+      try {
+        await startTunnel({
+          httpPort: tunnel.httpPort,
+          socks5Port: tunnel.socks5Port,
+          healthPort: tunnel.healthPort,
+          fullTunnel: tunnel.fullTunnel,
+        });
+        await refreshTunnel(tunnel);
+        setTunnelRunning(true);
+        setTunnelActive(true);
+      } catch {
+        /* nouvelle tentative au prochain rafraîchissement */
+      }
+    }
   }, [tunnel]);
 
   useEffect(() => {
@@ -170,7 +201,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     booted.current = true;
     void (async () => {
       const result = await ensureTunnelStarted(tunnel);
-      if (!result) return; // compagnon absent : l'application reste en direct
+      if (!result) return; // compagnon injoignable : pas de repli en direct, la pastille passe « Hors ligne »
       setTunnelStatus(result.status);
       setTunnelRunning(Boolean(result.status.wireproxy.running));
       setTunnelExit(result.exit ?? result.status.exit ?? null);
@@ -187,7 +218,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     onTunnelLost(() => {
       setTunnelRunning(false);
-      setToast('Tunnel interrompu : les flux repassent en direct.');
+      setToast('Tunnel interrompu : Yazzy TV tente de le relancer automatiquement.');
     });
     return () => onTunnelLost(null);
   }, []);

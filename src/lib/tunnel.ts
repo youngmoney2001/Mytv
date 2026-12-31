@@ -114,13 +114,17 @@ export type TunnelResult = {
 };
 
 export type TunnelPrefs = {
-  /** Routage des flux par le tunnel activé (persisté, sans secret). */
+  /**
+   * Routage des flux par le tunnel. Yazzy TV considère le tunnel comme
+   * permanent : cette valeur est toujours `true` (conservée pour la compatibilité
+   * des préférences déjà enregistrées dans le navigateur).
+   */
   enabled: boolean;
   /** Exiger une sortie américaine. */
   requireUs: boolean;
   /** Pays souhaité pour la bascule rapide US/UK. */
   preferredCountry: 'US' | 'GB';
-  /** Démarre le tunnel automatiquement au lancement de l'application. */
+  /** Le tunnel est relancé automatiquement s'il s'arrête (toujours vrai). */
   autoStart: boolean;
   httpPort: number;
   socks5Port: number;
@@ -160,6 +164,8 @@ const BASE = defaultBase();
 /** Signale au reste de l'application que les flux doivent passer par le tunnel. */
 let active = false;
 let lastExit: TunnelExit | null = null;
+/** Après un arrêt manuel, on laisse respirer l'utilisateur avant de relancer. */
+let suspendedUntil = 0;
 let lastError = '';
 let lostHandler: (() => void) | null = null;
 
@@ -174,6 +180,15 @@ export function companionHasToken(): boolean {
 
 export function isTunnelActive(): boolean {
   return active;
+}
+
+/** Suspend le redémarrage automatique (arrêt manuel explicite). */
+export function suspendTunnel(ms = 120000): void {
+  suspendedUntil = Date.now() + ms;
+}
+
+export function isTunnelSuspended(): boolean {
+  return Date.now() < suspendedUntil;
 }
 
 export function setTunnelActive(next: boolean): void {
@@ -202,10 +217,13 @@ export function loadTunnelPrefs(): TunnelPrefs {
     return {
       ...DEFAULT_TUNNEL_PREFS,
       ...parsed,
+      // Le tunnel est permanent : ces deux valeurs ne peuvent pas être désactivées,
+      // même si une ancienne session les avait enregistrées à false.
+      enabled: true,
+      autoStart: true,
       // Les secrets ne sont jamais persistés côté navigateur.
       tunnelDomains: Array.isArray(parsed.tunnelDomains) ? parsed.tunnelDomains.map(String) : [],
       preferredCountry: parsed.preferredCountry === 'GB' ? 'GB' : 'US',
-      autoStart: parsed.autoStart !== false,
     };
   } catch {
     return { ...DEFAULT_TUNNEL_PREFS };
@@ -368,30 +386,40 @@ export function tunnelUrl(url: string): string {
 }
 
 /**
- * `fetch` qui sort par le tunnel quand il est actif.
- * En cas de panne du compagnon, on revient en direct et on prévient l'UI.
+ * `fetch` qui sort TOUJOURS par le tunnel quand il est actif.
+ *
+ * Aucun repli silencieux en direct : une requête qui échoue après une nouvelle
+ * tentative lève une erreur explicite, pour ne jamais exposer l'IP réelle de
+ * l'utilisateur à la place du serveur WireGuard choisi.
  */
 export async function tunnelFetch(url: string, init?: RequestInit): Promise<Response> {
   if (!active || !/^https?:/i.test(url)) return fetch(url, init);
   const headers = new Headers(init?.headers);
   headers.set('x-yazzy-companion', '1');
   if (TOKEN) headers.set('x-yazzy-token', TOKEN);
-  try {
-    const response = await fetch(tunnelUrl(url), { ...init, headers, mode: 'cors', credentials: 'omit' });
-    if (response.status === 503) throw new Error('Le tunnel n’est plus actif.');
-    if (response.status === 401) throw new Error('Jeton du compagnon refusé.');
-    return response;
-  } catch (cause) {
-    lastError = errorMessage(cause);
-    setTunnelActive(false);
-    lostHandler?.();
-    return fetch(url, init);
+  let lastCause: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(tunnelUrl(url), { ...init, headers, mode: 'cors', credentials: 'omit' });
+      if (response.status === 401) throw new Error('Jeton du compagnon refusé.');
+      if (response.status === 503) throw new Error('Le tunnel n’est plus actif.');
+      return response;
+    } catch (cause) {
+      lastCause = cause;
+      if (attempt === 0) await new Promise((resolve) => { setTimeout(resolve, 400); });
+    }
   }
+  lastError = errorMessage(lastCause);
+  setTunnelActive(false);
+  lostHandler?.();
+  throw new Error(
+    `Tunnel indisponible (${lastError}). Yazzy TV ne bascule pas en direct pour ne pas exposer ton IP réelle : `
+    + 'vérifie le compagnon puis réessaie.',
+  );
 }
 
 /** Liste lisible des flux routés par le tunnel, pour l'interface. */
 export function tunnelScopeLabel(prefs: TunnelPrefs): string {
-  if (!prefs.enabled) return 'Flux en direct (tunnel désactivé)';
   if (prefs.fullTunnel) return 'Tous les flux Yazzy TV sortent par le serveur choisi';
   return prefs.tunnelDomains.length
     ? `Flux limités à ${prefs.tunnelDomains.length} domaine(s)`

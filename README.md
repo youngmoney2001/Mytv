@@ -87,20 +87,40 @@ docker compose up --build       # → http://localhost:8080
 docker compose down             # arrêt ; « down -v » supprime aussi les profils
 ```
 
-Les profils WireGuard et `wireproxy.conf` vivent dans le volume `companion-data`. Le tunnel démarre
-seul (`YAZZY_AUTOSTART=1`) si un profil est présent, et l’onglet **Tunnel** (pastille dans la barre
-de navigation) affiche l’état, le pays de sortie et permet la bascule US/UK.
+Les profils WireGuard et `wireproxy.conf` vivent dans le volume `companion-data`. L’onglet **Tunnel**
+(pastille dans la barre de navigation) affiche l’état, le pays de sortie et permet la bascule US/UK.
+
+**Le tunnel est permanent.** Il n’existe plus d’interrupteur « tunnel désactivé » : les préférences
+forcent `enabled`/`autoStart`, le compagnon démarre le tunnel au boot (trois tentatives), l’application
+le relance si `running` repasse à `false`, et `tunnelFetch` ne retombe **jamais** en direct (deux essais
+puis une erreur explicite). Un arrêt manuel depuis l’interface suspend le redémarrage deux minutes.
 
 **Déploiement Render.** Le fichier [`render.yaml`](render.yaml) crée deux services : l’application
 statique et le compagnon en Docker (`companion/Dockerfile`, qui compile Wireproxy `v1.1.3`).
 Renseigner `VITE_COMPANION_URL` (`https://<compagnon>.onrender.com/companion`),
 `VITE_COMPANION_TOKEN` = `YAZZY_COMPANION_TOKEN`, `YAZZY_COMPANION_ALLOWED_ORIGINS`
-et éventuellement `YAZZY_PROFILE_US_B64` / `YAZZY_PROFILE_GB_B64`. Avec `YAZZY_AUTOSTART=1`, le
-tunnel démarre sans intervention ; côté navigateur, l’application appelle aussi `POST /start` au
-lancement si l’option « Démarrer le tunnel au lancement » est active.
+et éventuellement `YAZZY_PROFILE_US_B64` / `YAZZY_PROFILE_GB_B64`.
+
+**Le déploiement est bloqué si un test échoue.** `render.yaml` exécute
+`npm ci && npm run verify:deploy && npm run build` (typecheck + compagnon + HLS + sondage) pour le
+site, et l’image du compagnon lance `companion/tests/smoke.mjs` puis `streams-probe.mjs` pendant sa
+construction. Le tunnel démarre ensuite tout seul (`YAZZY_AUTOSTART`, actif par défaut) et
+`/companion/ping` sert de health check Render.
+
+Après publication, une seule commande contrôle le déploiement complet (site, jeton, Wireproxy,
+profil, tunnel actif, pays de sortie US, relais réel) :
+
+```bash
+npm run verify:render -- --site https://<site>.onrender.com \
+  --companion https://<compagnon>.onrender.com --token "$COMPANION_TOKEN" --expect-country US
+```
+
+En local, `npm run deploy:check` rejoue exactement ce que fait Render avant de publier
+(typecheck, trois suites de tests, build, présence du jeton, validité de `docker-compose.yml`).
 
 L’application appelle ce compagnon via `/companion` (relais Vite), donc jamais `127.0.0.1` depuis
-le navigateur. Sans compagnon, l’application reste en direct : le tunnel est une couche optionnelle.
+le navigateur. Le lecteur n’affiche ni l’URL du flux ni les badges « Direct » / « Tunnel US » :
+seul l’état du tunnel reste visible, dans la pastille de navigation et la page **Tunnel**.
 
 **Fluxora Zenix ne demande aucune configuration.** La documentation de `fluxora.sbs` présente le mode Standard comme gratuit (0 €) et ses endpoints publics comme utilisables sans clé. Les endpoints de `fluxora.sbs` sont utilisés directement, sans confondre ce service avec `playfluxora.com` :
 
@@ -128,6 +148,7 @@ Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisse
 - Les flux IPTV publics peuvent être géoblockés, interrompus ou indisponibles. Leur présence dans un catalogue ne garantit pas la lecture dans ton pays.
 - Un serveur de flux, une playlist, Fluxora ou Archive doit être accessible depuis le navigateur et autoriser les requêtes nécessaires.
 - Les flux HLS en direct ne sont pas enregistrés par cette interface. Les téléchargements de fichiers directs dépendent des droits et des restrictions CORS du fournisseur.
+- **Le tunnel n’est pas facultatif dans l’interface** : si le compagnon est absent ou tombé, la lecture relayée échoue avec un message explicite plutôt que de basculer silencieusement en direct. C’est un choix assumé (sortie US systématique) ; il faut donc que le compagnon soit démarré.
 - Le tunnel Wireproxy ne contourne aucune restriction d’un fournisseur : il ne sert qu’à faire sortir les flux par une connexion WireGuard que tu contrôles. Un compagnon hébergé publiquement est un relais sortant : protège-le par `YAZZY_COMPANION_TOKEN` et, pour un usage large, par une authentification devant le service. Le navigateur ne peut pas appliquer un proxy en JavaScript, donc les **iframes** (lecteur Fluxora) et les images ne passent pas par le tunnel ; pour les inclure, configure le navigateur sur `127.0.0.1:25345`. Les flux sont relayés en TCP (HLS/DASH), pas en UDP/QUIC.
 - Utilise uniquement des sources et des contenus pour lesquels tu as les droits.
 
