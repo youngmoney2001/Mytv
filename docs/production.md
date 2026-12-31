@@ -129,6 +129,8 @@ vérification partielle Bleach S1É1 · API en cours (202)
 
 ## 3. Checklist de mise en ligne
 
+> Version détaillée, écran par écran : [`deploiement-pas-a-pas.md`](deploiement-pas-a-pas.md).
+
 1. Renseigner `VITE_TMDB_TOKEN` et `YAZZY_PROFILE_US_B64` dans le `.env` du dépôt
    (le reste est déjà configuré). Encoder le profil : `base64 -w0 us.conf`.
 2. `npm run deploy:check` en local : Node ≥ 20, typecheck, **tunnel + catalogue +
