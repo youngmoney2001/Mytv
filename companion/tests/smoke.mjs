@@ -121,6 +121,8 @@ const base = `http://127.0.0.1:${companionPort}`;
 const companion = spawn(process.execPath, [path.join(ROOT, 'server.mjs')], {
   env: {
     ...process.env,
+    // Tests hermétiques : on n'hérite pas du .env du dépôt (jeton, profils, origines).
+    YAZZY_ENV_FILE: 'none',
     YAZZY_COMPANION_PORT: String(companionPort),
     YAZZY_COMPANION_HOME: home,
     YAZZY_COMPANION_TOKEN: TOKEN,

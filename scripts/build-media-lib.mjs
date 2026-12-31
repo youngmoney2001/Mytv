@@ -39,6 +39,10 @@ for (const variant of variants) {
     define: {
       // Le délai d'attente après un 202 devient instantané dans les tests.
       'import.meta.env.VITE_FLUXORA_RETRY_MS': JSON.stringify(process.env.MEDIA_RETRY_MS || '20'),
+      // Le jeton est figé ici : sans cela, un `.env` réel (celui du dépôt) ferait
+      // échouer la variante « sans jeton » et rendrait les tests dépendants du
+      // contenu du fichier de configuration de production.
+      'import.meta.env.VITE_TMDB_TOKEN': JSON.stringify(variant.token),
     },
     build: {
       ssr: entryFile,
