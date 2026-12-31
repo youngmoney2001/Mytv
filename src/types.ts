@@ -22,6 +22,8 @@ export interface MediaItem {
   backdrop: string | null;
   overview: string;
   year: string;
+  /** Original release/air date supplied by the metadata source, when available. */
+  releaseDate?: string;
   rating: number;
   genres: string[];
   /** Identifiant / URL fournis par une source Xtream ou une autre source externe. */

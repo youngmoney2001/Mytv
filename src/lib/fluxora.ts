@@ -32,6 +32,7 @@ interface RawFluxoraRelease {
   year?: number | string;
   release_date?: string;
   poster?: string | null;
+  backdrop?: string | null;
   overview?: string;
   rating?: number | string | null;
 }
@@ -184,9 +185,10 @@ export async function fetchFluxoraReleases(type: FluxoraReleaseType = 'movie', l
       season_name: season && episode ? `Saison ${season} · Épisode ${episode}` : undefined,
       originalTitle: raw.title,
       poster: posterUrl(raw.poster),
-      backdrop: null,
+      backdrop: posterUrl(raw.backdrop),
       overview: raw.overview ?? '',
       year,
+      releaseDate: raw.release_date ?? undefined,
       rating: Number(raw.rating) || 0,
       genres: raw.kind === 'anime' || type === 'anime' ? ['Animé'] : [],
       // Ne pas mettre sourceKind : cette fiche conserve ses IDs TMDB pour Fluxora.

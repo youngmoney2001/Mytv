@@ -40,20 +40,17 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
   const [freeMatch, setFreeMatch] = useState<MediaItem | null>(null);
   const [freeLoading, setFreeLoading] = useState(() => Boolean(item.title && !item.sourceKind && !(item.type === 'movie' && item.id > 0)));
   const [freeError, setFreeError] = useState('');
-  const [fluxoraUnavailable, setFluxoraUnavailable] = useState(false);
 
   const isSource = Boolean(current.sourceKind);
   const isFluxoraMovie = !isSource && current.type === 'movie' && current.id > 0;
   const currentKey = `${current.id}:${current.type}:${current.fluxoraSeason ?? current.season ?? 1}:${current.fluxoraEpisode ?? current.episode ?? 1}`;
-  const showArchive = !isSource && Boolean(current.title) && (!isFluxoraMovie || fluxoraUnavailable);
+  // A Fluxora/TMDB movie always uses its own player. Never replace it with
+  // an Internet Archive result, including when availability cannot be checked.
+  const showArchive = !isSource && !isFluxoraMovie && Boolean(current.title);
 
   useEffect(() => {
     setCurrent(item);
   }, [item]);
-
-  useEffect(() => {
-    setFluxoraUnavailable(false);
-  }, [current.id, current.type, current.fluxoraSeason, current.fluxoraEpisode, current.season, current.episode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +89,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
   useEffect(() => {
     setFreeMatch(null);
     setFreeError('');
-    if (!current.title || current.sourceKind || (isFluxoraMovie && !fluxoraUnavailable)) {
+    if (!current.title || current.sourceKind || isFluxoraMovie) {
       setFreeLoading(false);
       return;
     }
@@ -103,7 +100,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
       .catch((cause) => { if (!cancelled) setFreeError(cause instanceof Error ? cause.message : 'Recherche Archive injoignable'); })
       .finally(() => { if (!cancelled) setFreeLoading(false); });
     return () => { cancelled = true; };
-  }, [current.id, current.title, current.type, current.year, current.sourceKind, isFluxoraMovie, fluxoraUnavailable]);
+  }, [current.id, current.title, current.type, current.year, current.sourceKind, isFluxoraMovie]);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,9 +232,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
             <FluxoraMediaPlayer
               key={currentKey}
               item={current}
-              // L'ouverture automatique dans un onglet est gérée par openDetail.
               autoPlay={false}
-              onUnavailableChange={setFluxoraUnavailable}
               onPlay={onClose}
             />
           ) : null}
@@ -257,7 +252,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
 
           {showArchive ? (
             <section className="free-media-panel">
-              <div className="free-media-heading"><FaPlay /><div><h3>{isFluxoraMovie ? 'Secours · Internet Archive' : 'Versions libres sur Internet Archive'}</h3><p>{isFluxoraMovie ? 'Le service de lecture est indisponible pour ce film. Une version libre peut être proposée en secours.' : 'Le service de métadonnées fournit les informations et l’affiche, pas le fichier vidéo.'} Un résultat Archive est proposé seulement avec une licence libre ou domaine public identifiée.</p></div></div>
+              <div className="free-media-heading"><FaPlay /><div><h3>Versions libres sur Internet Archive</h3><p>Le service de métadonnées fournit les informations et l’affiche, pas le fichier vidéo. Un résultat Archive est proposé seulement avec une licence libre ou domaine public identifiée.</p></div></div>
               {freeLoading ? <Spinner label="Recherche de versions libres…" /> : null}
               {freeError ? <div className="banner error"><FaExclamationTriangle /><div>{freeError}</div></div> : null}
               {freeMatch ? (

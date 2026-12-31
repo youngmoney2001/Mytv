@@ -26,7 +26,7 @@ const CATEGORIES = [
 ];
 
 export function Sport() {
-  const { play } = useStore();
+  const { play, player } = useStore();
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState('');
@@ -61,7 +61,7 @@ export function Sport() {
         <div className="section-summary"><FaBroadcastTower /><span>{CHANNELS.length} chaînes</span></div>
       </div>
 
-      <SportsHero channels={CHANNELS} onPlay={playChannel} />
+      <SportsHero channels={CHANNELS} onPlay={playChannel} paused={player !== null} />
 
       <Tabs value={category} onValueChange={setCategory}>
         <TabsList className="tabs">

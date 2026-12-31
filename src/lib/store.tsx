@@ -40,6 +40,10 @@ interface StoreValue extends State {
   toast: string | null;
   tokenMissing: boolean;
   detail: MediaItem | null;
+  /** Open the detail sheet without starting playback. */
+  showDetail: (item: MediaItem) => void;
+  /** Start the best available playback for a media item. */
+  playMedia: (item: MediaItem) => void;
   openDetail: (item: MediaItem) => void;
   closeDetail: () => void;
 }
@@ -98,24 +102,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const notify = useCallback((message: string) => setToast(message), []);
   const play = useCallback((target: PlayerTarget) => setPlayer(target), []);
   const closePlayer = useCallback(() => setPlayer(null), []);
-  const openDetail = useCallback((item: MediaItem) => {
-    setDetail(item);
-    // Les films Fluxora s'ouvrent directement dans un onglet au clic.
-    // Cela évite de faire passer la demande de pop-up par une iframe imbriquée.
-    if (item.type !== 'movie' || item.id <= 0 || item.sourceKind || typeof window === 'undefined') return;
-    const embedUrl = fluxoraEmbedUrl(
-      item.id,
-      item.type,
-      'vf',
-      item.fluxoraSeason ?? item.season ?? 1,
-      item.fluxoraEpisode ?? item.episode ?? 1,
-    );
-    setPlayer(null);
-    const newWindow = window.open(embedUrl, '_blank');
-    if (newWindow) {
-      try { newWindow.opener = null; } catch { /* certains navigateurs limitent cet accès */ }
+  const showDetail = useCallback((item: MediaItem) => setDetail(item), []);
+  const playMedia = useCallback((item: MediaItem) => {
+    // A positive TMDB id alone does not prove that Fluxora has this title.
+    // Only catalogue entries explicitly supplied by Fluxora go straight to its player.
+    if (item.sourceName === 'Fluxora' && !item.sourceKind && item.id > 0) {
+      const embedUrl = fluxoraEmbedUrl(
+        item.id,
+        item.type,
+        'vf',
+        item.fluxoraSeason ?? item.season ?? 1,
+        item.fluxoraEpisode ?? item.episode ?? 1,
+      );
+      setDetail(null);
+      play({
+        url: embedUrl,
+        embedUrl,
+        title: item.title,
+        poster: item.poster,
+        type: item.type,
+        downloadName: item.title,
+      });
+      return;
     }
-  }, []);
+    if (item.sourceUrl) {
+      setDetail(null);
+      play({
+        url: item.sourceUrl,
+        title: item.title,
+        poster: item.poster,
+        type: item.type,
+        isLive: item.sourceKind === 'live',
+        downloadName: item.title,
+      });
+      return;
+    }
+    setDetail(item);
+  }, [play]);
+  const openDetail = useCallback((item: MediaItem) => {
+    // A movie explicitly supplied by Fluxora goes straight to its player.
+    // TMDB-only results keep their detail sheet so metadata and choices remain visible.
+    if (item.type === 'movie' && item.sourceName === 'Fluxora' && !item.sourceKind && item.id > 0) {
+      playMedia(item);
+      return;
+    }
+    setDetail(item);
+  }, [playMedia]);
   const closeDetail = useCallback(() => setDetail(null), []);
 
   const saveXtream = useCallback((account: XtreamAccount | null) => {
@@ -180,10 +212,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toast,
       tokenMissing,
       detail,
+      showDetail,
+      playMedia,
       openDetail,
       closeDetail,
     }),
-    [state, player, play, closePlayer, saveXtream, addM3u, removeM3u, toggleFavorite, isFavorite, addDownload, removeDownload, clearDownloads, addRadio, removeRadio, notify, toast, tokenMissing, detail, openDetail, closeDetail],
+    [state, player, play, closePlayer, saveXtream, addM3u, removeM3u, toggleFavorite, isFavorite, addDownload, removeDownload, clearDownloads, addRadio, removeRadio, notify, toast, tokenMissing, detail, showDetail, playMedia, openDetail, closeDetail],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

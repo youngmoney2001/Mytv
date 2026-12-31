@@ -1,15 +1,20 @@
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import {
-  FaArrowRight, FaChevronLeft, FaChevronRight, FaInfoCircle, FaFire, FaFutbol, FaKey, FaPlug, FaStar, FaTv, FaExclamationTriangle,
+  FaArrowRight, FaExclamationTriangle, FaFire, FaFilm, FaFutbol, FaInfoCircle,
+  FaPlay, FaPlug, FaStar, FaTv,
 } from 'react-icons/fa';
 import type { Channel, MediaItem } from '../types';
-import { anime, popular, trending } from '../lib/tmdb';
+import { anime, popular } from '../lib/tmdb';
 import { loadLiveChannels } from '../lib/catalog';
-import { fetchFluxoraTvChannels } from '../lib/fluxora';
+import { fetchFluxoraReleases, fetchFluxoraTvChannels } from '../lib/fluxora';
+import { loadDailyMovies } from '../lib/dailyFeatured';
+import { formatUtcDay } from '../lib/date';
+import { useUtcDay } from '../lib/useUtcDay';
 import { ChannelCard, MediaRow, Spinner } from '../components/Cards';
+import { FeaturedCarousel } from '../components/FeaturedCarousel';
+import { HeroContent } from '../components/HeroContent';
 import { useStore } from '../lib/store';
-import { mediaKey } from '../lib/utils';
 import type { PageId } from '../components/Layout';
 import sportsData from '../data/sports.json';
 import tvData from '../data/tv.json';
@@ -17,63 +22,76 @@ import tvData from '../data/tv.json';
 const SPORTS = sportsData as Channel[];
 const IPTV = tvData as Channel[];
 
+async function seriesForHome(tokenMissing: boolean): Promise<MediaItem[]> {
+  if (!tokenMissing) {
+    try {
+      const items = await popular('tv');
+      if (items.length) return items;
+    } catch {
+      // The public catalogue is a fallback, not a visible technical service.
+    }
+  }
+  return fetchFluxoraReleases('tv', 30);
+}
+
+async function animeForHome(tokenMissing: boolean): Promise<MediaItem[]> {
+  if (!tokenMissing) {
+    try {
+      const items = await anime('tv');
+      if (items.length) return items;
+    } catch {
+      // Use the public catalogue when metadata is unavailable.
+    }
+  }
+  return fetchFluxoraReleases('anime', 30);
+}
+
 export function Home({ go }: { go: (page: PageId) => void }) {
-  const { openDetail, play, tokenMissing, xtream } = useStore();
+  const { openDetail, showDetail, playMedia, play, tokenMissing, xtream, detail, player } = useStore();
+  const day = useUtcDay();
   const [featured, setFeatured] = useState<MediaItem[]>([]);
-  const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [featuredPaused, setFeaturedPaused] = useState(false);
   const [films, setFilms] = useState<MediaItem[]>([]);
   const [series, setSeries] = useState<MediaItem[]>([]);
   const [animes, setAnimes] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshToken, setRefreshToken] = useState(0);
   const [sourceChannels, setSourceChannels] = useState<Channel[]>([]);
   const [sourceLoading, setSourceLoading] = useState(false);
   const [fluxoraChannels, setFluxoraChannels] = useState<Channel[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    if (tokenMissing) {
-      setFeatured([]);
-      setFeaturedIndex(0);
-      setLoading(false);
-      return () => { cancelled = true; };
-    }
     setLoading(true);
     setError('');
-    (async () => {
-      const [trend, pop, anim] = await Promise.all([
-        trending('movie', 'week').catch(() => []),
-        popular('tv').catch(() => []),
-        anime('tv').catch(() => []),
+    setFeatured([]);
+    setFilms([]);
+    const load = async () => {
+      const [movieResult, seriesResult, animeResult] = await Promise.allSettled([
+        loadDailyMovies(day, refreshToken > 0),
+        seriesForHome(tokenMissing),
+        animeForHome(tokenMissing),
       ]);
       if (cancelled) return;
-      // Tous les films trending alimentent le carousel, pas seulement le premier.
-      setFeatured(trend);
-      setFeaturedIndex(0);
-      setFeaturedPaused(false);
-      setFilms(trend);
-      setSeries(pop);
-      setAnimes(anim);
-      if (!trend.length && !pop.length && !anim.length) setError('Les informations sont momentanément injoignables. Le sport, ta TV et la musique restent disponibles.');
-      setLoading(false);
-    })().catch((cause) => {
-      if (!cancelled) {
+      if (movieResult.status === 'fulfilled') {
+        setFeatured(movieResult.value.items);
+        setFilms(movieResult.value.catalog);
+      } else {
         setFeatured([]);
-        setError(cause instanceof Error ? cause.message : 'Erreur de chargement des informations');
-        setLoading(false);
+        setFilms([]);
       }
-    });
+      setSeries(seriesResult.status === 'fulfilled' ? seriesResult.value : []);
+      setAnimes(animeResult.status === 'fulfilled' ? animeResult.value : []);
+      if (movieResult.status === 'rejected') {
+        setError('Les films du jour sont momentanément injoignables. Les autres contenus restent disponibles.');
+      } else if (movieResult.value.items.length === 0) {
+        setError('Aucun film avec une image n’est disponible pour cette date.');
+      }
+      setLoading(false);
+    };
+    void load();
     return () => { cancelled = true; };
-  }, [tokenMissing]);
-
-  useEffect(() => {
-    if (featuredPaused || featured.length < 2) return;
-    const timer = window.setInterval(() => {
-      setFeaturedIndex((current) => (current + 1) % featured.length);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [featured.length, featuredIndex, featuredPaused]);
+  }, [day, refreshToken, tokenMissing]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,72 +118,79 @@ export function Home({ go }: { go: (page: PageId) => void }) {
 
   const playChannel = (channel: Channel) => {
     if (channel.embedUrl) {
-      play({ url: channel.embedUrl, embedUrl: channel.embedUrl, title: channel.name, poster: channel.logo || null, type: 'live', isLive: true, downloadName: channel.name });
+      play({
+        url: channel.embedUrl,
+        embedUrl: channel.embedUrl,
+        title: channel.name,
+        poster: channel.logo || null,
+        type: 'live',
+        isLive: true,
+        downloadName: channel.name,
+      });
       return;
     }
-    play({ url: channel.url, title: channel.name, poster: channel.logo || null, type: 'live', isLive: true, downloadName: channel.name });
+    play({
+      url: channel.url,
+      title: channel.name,
+      poster: channel.logo || null,
+      type: 'live',
+      isLive: true,
+      downloadName: channel.name,
+    });
   };
+
   const homeTvChannels = [...IPTV.slice(0, 8), ...fluxoraChannels.slice(0, 8), ...sourceChannels.slice(0, 8)];
-  const previousFeatured = () => setFeaturedIndex((current) => (current - 1 + featured.length) % featured.length);
-  const nextFeatured = () => setFeaturedIndex((current) => (current + 1) % featured.length);
 
   return (
     <div className="home-page">
-      {tokenMissing ? (
-        <div className="banner"><FaKey /><div><b>Métadonnées non configurées.</b> Ajoute ton jeton d’API dans <code>.env</code>, puis redémarre Vite. Le catalogue gratuit, le sport, ta TV et la musique restent disponibles.</div></div>
-      ) : null}
-      {loading ? <Spinner label="Chargement des nouveautés…" /> : null}
-      {error ? <div className="banner error"><FaExclamationTriangle /><div>{error}</div></div> : null}
-
-      {featured.length ? (
-        <div
-          className="hero hero-carousel"
-          aria-label="Films à la une"
-          onMouseEnter={() => setFeaturedPaused(true)}
-          onMouseLeave={() => setFeaturedPaused(false)}
-          onFocus={() => setFeaturedPaused(true)}
-          onBlur={() => setFeaturedPaused(false)}
-        >
-          <div className="hero-track" style={{ transform: `translate3d(-${featuredIndex * 100}%, 0, 0)` }}>
-            {featured.map((item, index) => (
-              <div
-                className="hero-slide"
-                key={mediaKey(item)}
-                role="group"
-                aria-roledescription="diapositive"
-                aria-label={`${index + 1} sur ${featured.length}`}
-                aria-hidden={index !== featuredIndex}
-              >
-                {item.backdrop ? <img className="hero-backdrop" src={item.backdrop} alt="" loading={index === 0 ? 'eager' : 'lazy'} /> : null}
-                <div className="hero-fade" />
-                <div className="hero-body">
-                  <div className="hero-tag"><FaFire /> À la une</div>
-                  <h1 className="hero-title">{item.title}</h1>
-                  <div className="hero-meta">
-                    {item.year ? <span>{item.year}</span> : null}
-                    {item.rating ? <span className="rating"><FaStar /> {item.rating.toFixed(1)}</span> : null}
-                    {item.genres.slice(0, 3).map((genre) => <span key={genre} className="genre-chip">{genre}</span>)}
-                  </div>
-                  <p className="hero-overview">{item.overview || 'Aucun synopsis disponible.'}</p>
-                  <div className="hero-actions">
-                    <Button className="btn btn-primary" onClick={() => openDetail(item)} variant="default" type="button" tabIndex={index === featuredIndex ? 0 : -1}><FaInfoCircle /> Plus d’infos</Button>
-                    <Button className="btn btn-secondary" onClick={() => go('films')} variant="secondary" type="button" tabIndex={index === featuredIndex ? 0 : -1}>Voir les films <FaArrowRight /></Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          {featured.length > 1 ? (
-            <div className="hero-controls" aria-label="Navigation du carousel">
-              <Button type="button" variant="ghost" size="icon" className="icon-button hero-control" onClick={previousFeatured} aria-label="Film à la une précédent"><FaChevronLeft /></Button>
-              <span className="hero-counter">{featuredIndex + 1} / {featured.length}</span>
-              <Button type="button" variant="ghost" size="icon" className="icon-button hero-control" onClick={nextFeatured} aria-label="Film à la une suivant"><FaChevronRight /></Button>
-            </div>
-          ) : null}
+      {loading ? <Spinner label="Chargement des nouveautés du jour…" /> : null}
+      {error ? (
+        <div className="banner error">
+          <FaExclamationTriangle />
+          <div>{error} <Button type="button" variant="ghost" size="unstyled" className="text-action" onClick={() => setRefreshToken((value) => value + 1)}>Réessayer</Button></div>
         </div>
       ) : null}
 
-      <MediaRow title="Films à découvrir" items={films.slice(0, 20)} onOpen={openDetail} onSeeAll={() => go('films')} />
+      {featured.length ? (
+        <FeaturedCarousel
+          items={featured}
+          getKey={(item) => `${item.type}:${item.id}`}
+          getLabel={(item) => item.title}
+          label={`Films à la une · ${formatUtcDay(day)}`}
+          paused={detail !== null || player !== null}
+          className="home-featured-carousel"
+          renderItem={(item, { active }) => (
+            <HeroContent
+              image={item.backdrop || item.poster}
+              imageAlt={item.title}
+              fallback={<span className="featured-media-fallback"><FaFilm /><span>{item.title}</span></span>}
+              eyebrow={<><FaFire /> À la une · Nouveautés du jour</>}
+              title={item.title}
+              meta={(
+                <>
+                  {item.year ? <span>{item.year}</span> : null}
+                  {item.rating ? <span className="rating"><FaStar /> {item.rating.toFixed(1)}</span> : null}
+                  {item.genres.slice(0, 3).map((genre) => <span key={genre} className="genre-chip">{genre}</span>)}
+                </>
+              )}
+              description={item.overview || 'Aucun synopsis disponible pour ce titre.'}
+              actions={(
+                <>
+                  <Button type="button" variant="default" className="btn btn-primary" onClick={() => playMedia(item)}><FaPlay /> Regarder</Button>
+                  <Button type="button" variant="secondary" className="btn btn-secondary" onClick={() => showDetail(item)}><FaInfoCircle /> Plus d’infos</Button>
+                </>
+              )}
+              onVisualClick={() => playMedia(item)}
+              visualLabel={`Regarder ${item.title}`}
+              visualCue="Regarder"
+              active={active}
+              className="movie-featured-content"
+            />
+          )}
+        />
+      ) : null}
+
+      <MediaRow title="Films du jour" items={films.slice(0, 20)} onOpen={openDetail} onSeeAll={() => go('films')} />
       <MediaRow title="Séries du moment" items={series.slice(0, 20)} onOpen={openDetail} onSeeAll={() => go('series')} />
       <MediaRow title="Animés" items={animes.slice(0, 20)} onOpen={openDetail} onSeeAll={() => go('animes')} />
 

@@ -108,6 +108,7 @@ function toItem(raw: RawMedia, fallbackType: MediaType, genres: GenreMap): Media
     backdrop: img(raw.backdrop_path, 'w780'),
     overview: raw.overview ?? '',
     year: yearOf(raw.release_date ?? raw.first_air_date),
+    releaseDate: raw.release_date ?? raw.first_air_date ?? undefined,
     rating: Math.round((raw.vote_average ?? 0) * 10) / 10,
     genres: genreNames,
   };
