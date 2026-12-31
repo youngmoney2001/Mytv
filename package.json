@@ -12,8 +12,13 @@
     "companion": "node companion/server.mjs",
     "companion:demo": "YAZZY_WIREPROXY_BIN=./companion/bin/wireproxy-demo.mjs node companion/server.mjs",
     "companion:test": "node companion/tests/smoke.mjs",
+    "test:hls": "node companion/tests/hls-relay.mjs",
+    "test:streams": "node companion/tests/streams-probe.mjs",
+    "test:tunnel": "node companion/tests/smoke.mjs && node companion/tests/hls-relay.mjs && node companion/tests/streams-probe.mjs",
     "tunnel:setup": "bash scripts/install-wireproxy.sh",
     "tunnel:install": "bash scripts/install-wireproxy.sh --install-only",
+    "streams:check": "node scripts/check-streams.mjs",
+    "streams:check:all": "node scripts/check-streams.mjs --limit 500 --concurrency 16",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   },

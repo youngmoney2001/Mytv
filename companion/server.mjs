@@ -616,6 +616,13 @@ async function handle(req, res) {
         healthPort: settings.healthPort,
         waitPorts: [settings.httpPort, settings.socks5Port],
       });
+      if (!manager.running) {
+        json(res, 502, {
+          error: 'Wireproxy n’est pas resté actif après le démarrage.',
+          hint: manager.logs.slice(-5).join(' | '),
+        });
+        return;
+      }
       const exit = await measureExit(true);
       json(res, 200, {
         started: true,
@@ -744,6 +751,13 @@ server.listen(PORT, HOST, async () => {
         healthPort: settings.healthPort,
         waitPorts: [settings.httpPort, settings.socks5Port],
       });
+      if (!manager.running) {
+        json(res, 502, {
+          error: 'Wireproxy n’est pas resté actif après le démarrage.',
+          hint: manager.logs.slice(-5).join(' | '),
+        });
+        return;
+      }
       const exit = await measureExit(true);
       console.log(`Auto-démarrage : tunnel actif (${store.active.name}, sortie ${exit?.country || 'inconnue'}).`);
     } catch (error) {

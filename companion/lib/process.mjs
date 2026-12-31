@@ -66,10 +66,32 @@ export class WireproxyManager {
     return Boolean(this.child && this.child.exitCode === null && !this.child.killed);
   }
 
+  /** Le port est-il déjà utilisé par un autre processus ? */
+  static async portBusy(port) {
+    return new Promise((resolve) => {
+      const socket = net.connect({ host: '127.0.0.1', port });
+      socket.setTimeout(800);
+      socket.once('connect', () => { socket.destroy(); resolve(true); });
+      socket.once('timeout', () => { socket.destroy(); resolve(false); });
+      socket.once('error', () => resolve(false));
+    });
+  }
+
   /** Démarre Wireproxy et attend que le port du proxy HTTP réponde. */
   async start({ configPath, healthPort, waitPorts = [] }) {
     if (this.running) return { already: true };
     await this.stop();
+
+    // Un port déjà occupé fausserait la détection de disponibilité et le
+    // processus mourrait aussitôt (EADDRINUSE) : on échoue avec un message clair.
+    for (const port of [...waitPorts, healthPort]) {
+      if (await WireproxyManager.portBusy(port)) {
+        throw new Error(
+          `Le port ${port} est déjà utilisé : un autre Wireproxy (ou un autre service) tourne encore. `
+          + 'Arrête-le ou change les ports dans Paramètres.',
+        );
+      }
+    }
 
     const args = ['-c', configPath, '-i', `127.0.0.1:${healthPort}`, '-s'];
     this.pushLog(`démarrage : ${this.bin} ${args.join(' ')}`);
@@ -103,6 +125,13 @@ export class WireproxyManager {
     } catch (error) {
       await this.stop();
       throw error;
+    }
+    // Dernier garde-fou : le processus doit toujours être vivant.
+    if (child.exitCode !== null) {
+      await this.stop();
+      throw new Error(
+        `Wireproxy s’est arrêté immédiatement (code ${child.exitCode}). ${this.logs.slice(-3).join(' | ')}`,
+      );
     }
     return { started: true, pid: child.pid };
   }

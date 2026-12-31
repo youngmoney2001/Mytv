@@ -164,6 +164,9 @@ Yazzy TV (React)                                     Compagnon (Node ≥ 20, san
 | `scripts/install-wireproxy.sh` | `go install …@v1.1.3` (ou archive de release) **puis** `npm run companion` |
 | `render.yaml` | blueprint Render : compagnon Docker + site statique, jeton partagé, disque persistant |
 | `docker-compose.yml`, `Dockerfile`, `nginx.conf` | pile locale en une commande : application + compagnon, relais `/companion` par nginx |
+| `companion/tests/hls-relay.mjs` | « est-ce que ça joue ? » : manifeste → variante → segments → `Range`, parseur hls.js réel, sans Internet |
+| `companion/tests/streams-probe.mjs` | auto-test du sondage de flux (verdicts direct / CORS / tunnel) |
+| `scripts/check-streams.mjs` | sondage des chaînes réelles : disponibilité, HLS, CORS, via tunnel ou en direct |
 | `src/pages/Tunnel.tsx` | page « État du tunnel » : sortie, `/readyz`, handshake, trafic, bascule de profil |
 | `src/components/Layout.tsx` | pastille permanente dans la barre de navigation (🇺🇸 / 🇬🇧 / Direct) vers cette page |
 | `companion/lib/config.mjs` | validation du `wg-quick`, génération INI (WGConfig, ports, auth, `TunnelDomains`), masquage des secrets |

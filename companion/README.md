@@ -70,7 +70,7 @@ RE2 par ligne) pour ne tunneliser que certains domaines.
 ```bash
 npm run companion          # http://127.0.0.1:8787
 npm run companion:demo     # démo sans Wireproxy (proxies directs, sans tunnel)
-npm run companion:test     # 13 vérifications de bout en bout
+npm run test:tunnel        # 16 + 9 + 4 vérifications (compagnon, HLS via tunnel, sondage)
 ```
 
 Le script `scripts/install-wireproxy.sh` fait tout d'un coup (installation + lancement) :

@@ -66,6 +66,18 @@ profil avec `wireproxy -n`, démarre le proxy HTTP `127.0.0.1:25345` et le proxy
 `127.0.0.1:25344`, et vérifie l’IP de sortie. Détails : [`docs/wireproxy-integration.md`](docs/wireproxy-integration.md)
 et [`companion/README.md`](companion/README.md).
 
+**Les chaînes jouent-elles ?** Le catalogue `iptv-org` est public et instable : un flux peut
+mourir ou être géobloqué. Un sondage mesure, depuis ta connexion, si chaque chaîne répond,
+si son manifeste HLS et son premier segment arrivent, et si son CORS permet la lecture directe :
+
+```bash
+npm run streams:check                          # 25 flux
+npm run streams:check -- --country FR --limit 40
+npm run streams:check -- --via http://127.0.0.1:8787 --token "$YAZZY_COMPANION_TOKEN"   # via le tunnel
+```
+
+Détail des verdicts et preuves de test dans [`docs/verification-flux.md`](docs/verification-flux.md).
+
 **Docker en une commande.** L’application et le compagnon démarrent ensemble, avec nginx qui relaie
 `/companion` (aucun appel `127.0.0.1` côté navigateur) :
 
@@ -125,6 +137,10 @@ Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisse
 npm run typecheck
 npm run build
 npm run companion:test   # 16 vérifications du compagnon (jeton, profils US/UK, tunnel, relais, sortie US)
+npm run test:hls         # 9 vérifications HLS de bout en bout via le tunnel (hls.js réel)
+npm run test:streams     # auto-test du sondage de flux
+npm run test:tunnel      # les trois suites d'affilée
+npm run streams:check    # disponibilité réelle des chaînes, depuis ta connexion
 docker compose config   # validation de la pile Docker (application + compagnon)
 ```
 
