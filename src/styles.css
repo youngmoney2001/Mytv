@@ -274,7 +274,8 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   touch-action: pan-y;
 }
 .featured-carousel-track { position: relative; height: var(--featured-slide-height); transform-style: preserve-3d; }
-.featured-carousel-slide { position: absolute; top: 0; left: 50%; width: var(--featured-slide-width); min-width: 0; height: var(--featured-slide-height); transform-style: preserve-3d; will-change: transform; }
+/* Keep sibling slides from covering the active copy through 3D depth sorting. */
+.featured-carousel-slide { position: absolute; top: 0; left: 50%; width: var(--featured-slide-width); min-width: 0; height: var(--featured-slide-height); transform-style: flat; will-change: transform; }
 .featured-3d-slide { width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform, opacity; }
 .featured-hero-card {
   position: relative;
@@ -395,11 +396,27 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
 .featured-carousel-dots::-webkit-scrollbar { height: 4px; }
 .featured-carousel-dots::-webkit-scrollbar-track { background: transparent; }
 .featured-carousel-dots::-webkit-scrollbar-thumb { border: 0; background: #4c6f96; }
-.featured-carousel-dot { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0; border-radius: 50%; transition: background 0.2s; }
+.featured-carousel-dot {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  transition: background 0.2s;
+}
 .featured-carousel-dot:hover { background: rgba(105, 160, 255, 0.1); }
 .featured-carousel-dot-track {
   position: relative;
   display: block;
+  flex: 0 0 auto;
   width: 8px;
   height: 8px;
   overflow: hidden;
@@ -411,7 +428,7 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
 }
 .featured-carousel-dot:hover .featured-carousel-dot-track { transform: scale(1.15); border-color: rgba(105, 160, 255, 0.7); background: #69a0ff; }
 .featured-carousel-dot.active .featured-carousel-dot-track {
-  width: 44px;
+  width: 28px;
   height: 8px;
   border-color: rgba(196, 220, 255, 0.65);
   background: rgba(105, 160, 255, 0.2);
