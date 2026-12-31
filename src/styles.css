@@ -362,7 +362,7 @@ html, body, * {
 .featured-media-fallback > svg { font-size: 38px; }
 .featured-media-fallback > span { max-width: 28ch; font-size: 13px; }
 .featured-carousel-controls { position: relative; z-index: 4; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 12px 14px; }
-.featured-carousel-dot:focus-visible { outline: 2px solid #ff7180; outline-offset: 3px; }
+.featured-carousel-dot:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
 .featured-carousel-dots {
   display: flex;
   align-items: center;
@@ -413,7 +413,7 @@ html, body, * {
   width: 28px;
   height: 8px;
   border: 0;
-  background: #ff4d5a;
+  background: var(--accent);
   box-shadow: none;
 }
 .featured-carousel-dot-progress {
@@ -421,7 +421,7 @@ html, body, * {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #ff7b85 0%, #ff4d5a 70%);
+  background: linear-gradient(90deg, #69a0ff 0%, #3b82f6 70%);
   box-shadow: none;
   transform-origin: left center;
   animation: featuredDotProgress 5s linear forwards;
@@ -986,4 +986,143 @@ html, body, * {
   .featured-carousel-dot:hover .featured-carousel-dot-track { transform: none; }
   .featured-carousel-dot-progress { animation: none; transform: scaleX(1); }
   .row-scroller { scroll-behavior: auto; }
+}
+
+/* Modern hover previews for media and channels. */
+.media-card {
+  position: relative;
+  z-index: 0;
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+.media-card:hover, .media-card:focus-within, .media-card.is-preview-open { z-index: 5; transform: translateY(-4px); }
+.media-poster-wrap { transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+.media-card:hover .media-poster-wrap, .media-card:focus-within .media-poster-wrap, .media-card.is-preview-open .media-poster-wrap {
+  border-color: rgba(105, 160, 255, 0.65);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+.media-poster { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.media-card:hover .media-poster, .media-card:focus-within .media-poster, .media-card.is-preview-open .media-poster { transform: scale(1.08); }
+.media-hover { background: linear-gradient(180deg, transparent 35%, rgba(3, 10, 20, 0.55)); }
+.media-hover span { background: var(--accent); box-shadow: 0 8px 24px rgba(59, 130, 246, 0.35); }
+.channel-card {
+  transition: transform 0.25s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.25s ease;
+}
+.channel-card:hover, .channel-card:focus-within, .channel-card.is-preview-open {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  background: var(--surface-2);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+.channel-card .channel-logo-wrap { transition: transform 0.35s ease; }
+.channel-card:hover .channel-logo-wrap, .channel-card:focus-within .channel-logo-wrap, .channel-card.is-preview-open .channel-logo-wrap { transform: scale(1.08); }
+.channel-row { transition: background 0.2s ease, box-shadow 0.25s ease; }
+.channel-row:hover, .channel-row.is-preview-open { box-shadow: inset 3px 0 0 var(--accent); }
+.channel-row-logo { transition: transform 0.35s ease; }
+.channel-row:hover .channel-row-logo, .channel-row.is-preview-open .channel-row-logo { transform: scale(1.08); }
+
+.hover-preview {
+  position: fixed;
+  z-index: 120;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(105, 160, 255, 0.3);
+  border-radius: 16px;
+  background: rgba(7, 17, 31, 0.98);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(59, 130, 246, 0.06);
+  backdrop-filter: blur(20px);
+  animation: hoverPreviewIn 0.18s ease-out;
+}
+.hover-preview-visual { position: relative; height: 156px; overflow: hidden; background: #081522; }
+.hover-preview-image { width: 100%; height: 100%; object-fit: cover; }
+.hover-preview-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(7, 17, 31, 0.92), transparent 70%), linear-gradient(90deg, rgba(7, 17, 31, 0.35), transparent);
+}
+.hover-preview-badge, .hover-preview-rating {
+  position: absolute;
+  top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid rgba(182, 210, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(5, 12, 23, 0.78);
+  color: #d7e5f7;
+  font-size: 10px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+.hover-preview-badge { left: 14px; color: #a9c9ff; text-transform: uppercase; letter-spacing: 0.08em; }
+.hover-preview-rating { right: 14px; color: #f5c451; }
+.hover-preview-body { padding: 16px 18px 18px; }
+.hover-preview-body h3 { margin: 0; color: var(--text); font-size: 18px; line-height: 1.25; letter-spacing: -0.35px; overflow-wrap: anywhere; }
+.hover-preview-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; color: var(--muted); font-size: 11px; }
+.hover-preview-genre { padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; color: #b6c6d8; font-size: 10px; }
+.hover-preview-description {
+  margin: 12px 0 0;
+  color: #c4d0df;
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.hover-preview-action { width: 100%; justify-content: center; margin-top: 15px; }
+.hover-preview-channel-visual {
+  position: relative;
+  height: 132px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #173c70, #081522 72%);
+}
+.hover-preview-channel-logo {
+  width: 88px;
+  height: 88px;
+  padding: 12px;
+  border: 1px solid rgba(105, 160, 255, 0.25);
+  border-radius: 16px;
+  background: rgba(5, 12, 23, 0.65);
+  object-fit: contain;
+}
+.hover-preview-live {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #5eead4;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hover-preview-live > span { width: 7px; height: 7px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.12); }
+@keyframes hoverPreviewIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 520px) {
+  .hover-preview { width: min(300px, calc(100vw - 24px)); }
+  .hover-preview-visual { height: 140px; }
+  .hover-preview-body { padding: 14px 15px 16px; }
+  .hover-preview-body h3 { font-size: 16px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .hover-preview { display: none !important; }
+  .media-card:hover, .media-card:focus-within, .media-card.is-preview-open, .channel-card:hover, .channel-card:focus-within, .channel-card.is-preview-open { transform: none; }
+  .media-card:hover .media-poster, .media-card:focus-within .media-poster, .media-card.is-preview-open .media-poster { transform: none; }
+  .channel-card:hover .channel-logo-wrap, .channel-card:focus-within .channel-logo-wrap, .channel-card.is-preview-open .channel-logo-wrap { transform: none; }
+  .channel-row:hover .channel-row-logo, .channel-row.is-preview-open .channel-row-logo { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-card, .media-poster, .channel-card, .channel-card .channel-logo-wrap, .channel-row-logo, .hover-preview { transition: none !important; animation: none !important; }
+  .media-card:hover, .media-card:focus-within, .media-card.is-preview-open, .channel-card:hover, .channel-card:focus-within, .channel-card.is-preview-open { transform: none; }
+  .media-card:hover .media-poster, .media-card:focus-within .media-poster, .media-card.is-preview-open .media-poster { transform: none; }
+  .channel-card:hover .channel-logo-wrap, .channel-card:focus-within .channel-logo-wrap, .channel-card.is-preview-open .channel-logo-wrap { transform: none; }
+  .channel-row:hover .channel-row-logo, .channel-row.is-preview-open .channel-row-logo { transform: none; }
 }
