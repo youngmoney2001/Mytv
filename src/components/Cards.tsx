@@ -100,6 +100,23 @@ export function MediaCard({ item, onClick }: { item: MediaItem; onClick?: () => 
         {hover.active && (item.backdrop || item.poster) ? (
           <img className="media-backdrop" src={item.backdrop || item.poster || undefined} alt="" loading="eager" decoding="async" />
         ) : null}
+        {hover.active ? (
+          <div className="media-inline-details media-image-details">
+            <div className="media-image-copy">
+              <div className="media-image-title">{item.title}</div>
+              <p className="media-inline-description" onClick={(event) => event.stopPropagation()}>{item.overview || 'Aucun synopsis disponible pour ce titre.'}</p>
+            </div>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              className="btn btn-primary inline-details-action media-image-action"
+              onClick={(event) => { event.stopPropagation(); onClick?.(); }}
+            >
+              <FaChevronRight /> Voir la fiche
+            </Button>
+          </div>
+        ) : null}
         <div className="media-hover"><span><FaPlay /></span></div>
         <Button
           type="button"
@@ -120,20 +137,6 @@ export function MediaCard({ item, onClick }: { item: MediaItem; onClick?: () => 
           <span className="media-type">{item.sourceName === 'Fluxora' ? 'Catalogue gratuit' : item.sourceKind ? item.sourceName === 'Internet Archive' ? 'Libre Archive' : 'Source' : item.type === 'movie' ? 'Film' : 'Série'}</span>
         </div>
       </div>
-      {hover.active ? (
-        <div className="media-inline-details">
-          <p className="media-inline-description">{item.overview || 'Aucun synopsis disponible pour ce titre.'}</p>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            className="btn btn-primary inline-details-action"
-            onClick={(event) => { event.stopPropagation(); onClick?.(); }}
-          >
-            <FaChevronRight /> Voir la fiche
-          </Button>
-        </div>
-      ) : null}
     </Card>
   );
 }
@@ -198,9 +201,10 @@ export function ChannelCard({ channel, onClick }: { channel: Channel; onClick?: 
             variant="default"
             size="sm"
             className="btn btn-primary inline-details-action"
+            aria-label={`Regarder ${channel.name}`}
             onClick={(event) => { event.stopPropagation(); onClick?.(); }}
           >
-            <FaPlay /> Regarder la chaîne
+            <FaPlay /> Regarder
           </Button>
         </div>
       ) : null}

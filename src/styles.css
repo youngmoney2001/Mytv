@@ -1020,9 +1020,11 @@ html, body, * {
   transition: opacity 0.2s ease;
 }
 .media-poster-fallback { position: relative; z-index: 1; }
-.media-hover, .media-fav { z-index: 3; }
+.media-hover { z-index: 3; }
+.media-fav { z-index: 5; }
+.media-card.is-hovered .media-hover { opacity: 0; }
 .row-scroller .media-card.is-hovered { flex-basis: 340px; width: 340px; }
-.row-scroller .media-card.is-hovered .media-poster-wrap { aspect-ratio: 16 / 9; }
+.row-scroller .media-card.is-hovered .media-poster-wrap { aspect-ratio: 4 / 3; }
 .row-scroller .media-card.is-hovered .media-poster { opacity: 0; }
 .row-scroller .media-card.is-hovered .media-backdrop { opacity: 1; }
 .media-hover span { background: var(--accent); box-shadow: 0 8px 24px rgba(59, 130, 246, 0.35); }
@@ -1036,6 +1038,37 @@ html, body, * {
   overflow-wrap: anywhere;
 }
 .inline-details-action { margin-top: 10px; }
+.media-image-details {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(0deg, rgba(5, 12, 23, 0.97) 0%, rgba(5, 12, 23, 0.82) 58%, rgba(5, 12, 23, 0.28) 100%);
+  pointer-events: none;
+}
+.media-image-copy { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.media-image-title {
+  flex: 0 0 auto;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  padding-right: 34px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.media-image-details .media-inline-description {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  padding-right: 4px;
+}
+.media-image-action { align-self: flex-end; flex: 0 0 auto; margin-top: 0; pointer-events: auto; white-space: nowrap; }
 .channel-card {
   flex-wrap: wrap;
   transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
@@ -1048,12 +1081,17 @@ html, body, * {
 }
 .channel-card .channel-logo-wrap { transition: transform 0.3s ease; }
 .channel-card:hover .channel-logo-wrap, .channel-card:focus-within .channel-logo-wrap, .channel-card.is-hovered .channel-logo-wrap { transform: scale(1.08); }
-.channel-inline-details { flex: 0 0 100%; padding: 10px 2px 2px; }
+.channel-card.is-hovered .channel-play { opacity: 0; }
+.channel-inline-details { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 2px 2px; }
+.channel-inline-details .channel-inline-description { flex: 1 1 180px; }
+.channel-inline-details .inline-details-action { flex: 0 0 auto; margin-top: 0; margin-left: auto; white-space: nowrap; }
 .channel-row { transition: background 0.2s ease, box-shadow 0.2s ease; }
 .channel-row:hover, .channel-row.is-hovered { box-shadow: inset 3px 0 0 var(--accent); }
 .channel-row-logo { transition: transform 0.3s ease; }
 .channel-row:hover .channel-row-logo, .channel-row.is-hovered .channel-row-logo { transform: scale(1.08); }
-.channel-row-inline-details { grid-column: 1 / -1; padding: 10px 2px 2px; }
+.channel-row-inline-details { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 2px 2px; }
+.channel-row-inline-details .channel-row-inline-description { flex: 1 1 240px; }
+.channel-row-inline-details .inline-details-action { flex: 0 0 auto; margin-top: 0; white-space: nowrap; }
 @keyframes inlineDetailsIn {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1121,4 +1159,16 @@ html, body, * {
   .player-modal .modal-head > .source-tag,
   .player-modal .modal-head > .live-label { flex: 0 0 auto; }
   .player-modal .modal-head > .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+@media (max-width: 520px) {
+  .media-image-details { gap: 8px; padding: 10px; }
+  .media-image-title { font-size: 13px; padding-right: 30px; }
+  .media-image-action { padding: 6px 8px; font-size: 10px; }
+  .channel-inline-details, .channel-row-inline-details { align-items: flex-start; }
+  .channel-inline-details .inline-details-action, .channel-row-inline-details .inline-details-action { width: 100%; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .channel-card.is-hovered .channel-play { opacity: 1; }
 }
