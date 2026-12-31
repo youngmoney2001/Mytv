@@ -16,6 +16,7 @@ Application web de streaming et de TV construite avec React 19, Vite et TypeScri
 - Lecteur HLS avec hls.js et lecture native lorsque le navigateur la prend en charge.
 - Saisons et épisodes pour les séries Xtream, radios musicales, favoris, recherche et historique des téléchargements.
 - Téléchargement des fichiers directs MP4/MP3 lorsque le serveur autorise l’accès depuis le navigateur.
+- **Tunnel États-Unis natif (Wireproxy)** : un compagnon local démarre [Wireproxy](https://github.com/windtf/wireproxy) (client WireGuard en espace utilisateur) et relaie les playlists, l’API Xtream et les segments HLS par une sortie américaine. La page Paramètres pilote tout : configuration WireGuard, ports, démarrage/arrêt et vérification du pays de sortie.
 
 ## Interface
 
@@ -48,6 +49,23 @@ Application web de streaming et de TV construite avec React 19, Vite et TypeScri
 
 3. Ouvrir l’adresse indiquée par Vite. Le serveur écoute sur `0.0.0.0:5173`.
 
+**Tunnel États-Unis (facultatif mais natif).** Yazzy TV pointe ses flux vers les États-Unis via
+[Wireproxy](https://github.com/windtf/wireproxy) et un compagnon local (Node ≥ 20, sans dépendance) :
+
+```bash
+go install github.com/windtf/wireproxy/cmd/wireproxy@v1.1.3   # ou binaire des releases
+npm run companion                                            # http://127.0.0.1:8787
+```
+
+Puis, dans **Paramètres → Tunnel États-Unis (Wireproxy)**, coller (ou importer) le fichier `.conf`
+d’un serveur WireGuard **américain** et cliquer sur « Démarrer le tunnel ». Le compagnon valide la
+configuration avec `wireproxy -n`, démarre le proxy HTTP `127.0.0.1:25345` et le proxy SOCKS5
+`127.0.0.1:25344`, puis vérifie l’IP de sortie. Détails : [`docs/wireproxy-integration.md`](docs/wireproxy-integration.md)
+et [`companion/README.md`](companion/README.md).
+
+L’application appelle ce compagnon via `/companion` (relais Vite), donc jamais `127.0.0.1` depuis
+le navigateur. Sans compagnon, l’application reste en direct : le tunnel est une couche optionnelle.
+
 **Fluxora Zenix ne demande aucune configuration.** La documentation de `fluxora.sbs` présente le mode Standard comme gratuit (0 €) et ses endpoints publics comme utilisables sans clé. Les endpoints de `fluxora.sbs` sont utilisés directement, sans confondre ce service avec `playfluxora.com` :
 
 - TV : `/api/tv/channels`, puis `/embed/tv/{slug}` ;
@@ -74,6 +92,7 @@ Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisse
 - Les flux IPTV publics peuvent être géoblockés, interrompus ou indisponibles. Leur présence dans un catalogue ne garantit pas la lecture dans ton pays.
 - Un serveur de flux, une playlist, Fluxora ou Archive doit être accessible depuis le navigateur et autoriser les requêtes nécessaires.
 - Les flux HLS en direct ne sont pas enregistrés par cette interface. Les téléchargements de fichiers directs dépendent des droits et des restrictions CORS du fournisseur.
+- Le tunnel Wireproxy ne contourne aucune restriction d’un fournisseur : il ne sert qu’à faire sortir les flux par une connexion WireGuard américaine que tu contrôles. Le navigateur ne peut pas appliquer un proxy en JavaScript, donc les **iframes** (lecteur Fluxora) et les images ne passent pas par le tunnel ; pour les inclure, configure le navigateur sur `127.0.0.1:25345`. Les flux sont relayés en TCP (HLS/DASH), pas en UDP/QUIC.
 - Utilise uniquement des sources et des contenus pour lesquels tu as les droits.
 
 ## Contrôles
@@ -81,4 +100,8 @@ Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisse
 ```bash
 npm run typecheck
 npm run build
+npm run companion:test   # 13 vérifications du compagnon (config, tunnel, relais, sortie US)
 ```
+
+`npm run companion:demo` démarre le compagnon avec un faux Wireproxy (`companion/bin/wireproxy-demo.mjs`)
+qui relaie directement, sans tunnel : uniquement pour tester l’interface sans installer Wireproxy.

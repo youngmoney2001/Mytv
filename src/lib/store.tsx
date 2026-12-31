@@ -1,7 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DownloadItem, MediaItem, M3uSource, Radio, XtreamAccount } from '../types';
 import { uid } from './utils';
 import { fluxoraEmbedUrl } from './fluxora';
+import {
+  checkTunnelExit,
+  loadTunnelPrefs,
+  lastTunnelExit,
+  onTunnelLost,
+  refreshTunnel,
+  saveTunnelPrefs,
+  setTunnelActive,
+  type TunnelExit,
+  type TunnelPrefs,
+} from './tunnel';
 
 export interface PlayerTarget {
   url: string;
@@ -39,6 +50,15 @@ interface StoreValue extends State {
   notify: (message: string) => void;
   toast: string | null;
   tokenMissing: boolean;
+  /** Préférences du tunnel WireGuard (Wireproxy) — sans aucun secret. */
+  tunnel: TunnelPrefs;
+  saveTunnel: (prefs: TunnelPrefs) => void;
+  /** Un tunnel Wireproxy est en cours d'exécution sur cet ordinateur. */
+  tunnelRunning: boolean;
+  setTunnelRunning: (running: boolean) => void;
+  tunnelExit: TunnelExit | null;
+  setTunnelExit: (exit: TunnelExit | null) => void;
+  refreshTunnelStatus: () => Promise<void>;
   detail: MediaItem | null;
   /** Open the detail sheet without starting playback. */
   showDetail: (item: MediaItem) => void;
@@ -82,6 +102,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [player, setPlayer] = useState<PlayerTarget | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [detail, setDetail] = useState<MediaItem | null>(null);
+  const [tunnel, setTunnel] = useState<TunnelPrefs>(loadTunnelPrefs);
+  const [tunnelRunning, setTunnelRunning] = useState(false);
+  const [tunnelExit, setTunnelExit] = useState<TunnelExit | null>(lastTunnelExit);
 
   const tokenMissing = !((import.meta.env.VITE_TMDB_TOKEN as string | undefined)?.trim());
 
@@ -100,6 +123,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const notify = useCallback((message: string) => setToast(message), []);
+
+  const tunnelRequest = useRef(0);
+  const refreshTunnelStatus = useCallback(async () => {
+    const requestId = ++tunnelRequest.current;
+    const status = await refreshTunnel(tunnel);
+    // Ignore une réponse obsolète (démarrage/arrêt plus récent entre-temps).
+    if (requestId !== tunnelRequest.current) return;
+    const running = Boolean(status?.wireproxy.running);
+    setTunnelRunning(running);
+    let exit = status?.exit ?? lastTunnelExit();
+    // Au démarrage, le compagnon ne connaît pas encore le pays de sortie :
+    // on le vérifie une fois pour pouvoir avertir si ce n'est pas les États-Unis.
+    if (running && tunnel.enabled && !exit) {
+      try {
+        exit = await checkTunnelExit();
+      } catch {
+        /* vérification impossible : le tunnel reste utilisable */
+      }
+    }
+    setTunnelExit(exit);
+    if (running && tunnel.requireUs && exit && !exit.us && !exit.error) {
+      setToast(`Tunnel actif mais sortie en ${exit.countryName || exit.country} : choisis un serveur américain.`);
+    }
+  }, [tunnel]);
+
+  useEffect(() => {
+    void refreshTunnelStatus();
+  }, [refreshTunnelStatus]);
+
+  useEffect(() => {
+    onTunnelLost(() => {
+      setTunnelRunning(false);
+      setToast('Tunnel interrompu : les flux repassent en direct.');
+    });
+    return () => onTunnelLost(null);
+  }, []);
+
+  const saveTunnel = useCallback((prefs: TunnelPrefs) => {
+    setTunnel(prefs);
+    saveTunnelPrefs(prefs);
+    setTunnelActive(Boolean(prefs.enabled) && tunnelRunning);
+  }, [tunnelRunning]);
+
   const play = useCallback((target: PlayerTarget) => setPlayer(target), []);
   const closePlayer = useCallback(() => setPlayer(null), []);
   const showDetail = useCallback((item: MediaItem) => setDetail(item), []);
@@ -211,13 +277,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       notify,
       toast,
       tokenMissing,
+      tunnel,
+      saveTunnel,
+      tunnelRunning,
+      setTunnelRunning,
+      tunnelExit,
+      setTunnelExit,
+      refreshTunnelStatus,
       detail,
       showDetail,
       playMedia,
       openDetail,
       closeDetail,
     }),
-    [state, player, play, closePlayer, saveXtream, addM3u, removeM3u, toggleFavorite, isFavorite, addDownload, removeDownload, clearDownloads, addRadio, removeRadio, notify, toast, tokenMissing, detail, showDetail, playMedia, openDetail, closeDetail],
+    [state, player, play, closePlayer, saveXtream, addM3u, removeM3u, toggleFavorite, isFavorite, addDownload, removeDownload, clearDownloads, addRadio, removeRadio, notify, toast, tokenMissing, tunnel, saveTunnel, tunnelRunning, tunnelExit, refreshTunnelStatus, detail, showDetail, playMedia, openDetail, closeDetail],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -3,13 +3,15 @@ import Hls from 'hls.js';
 import { FaDownload, FaExternalLinkAlt, FaPlay, FaTimes, FaExclamationTriangle } from 'react-icons/fa';
 import { useStore } from '../lib/store';
 import { isHls } from '../lib/utils';
+import { isTunnelActive, tunnelUrl } from '../lib/tunnel';
+import { hlsOptions } from '../lib/tunnelLoader';
 import { downloadFile, safeFilename } from '../lib/download';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 export function PlayerDialog() {
-  const { player, closePlayer, notify } = useStore();
+  const { player, closePlayer, notify, tunnelRunning } = useStore();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<'loading' | 'playing' | 'error'>('loading');
   const [message, setMessage] = useState('');
@@ -32,7 +34,9 @@ export function PlayerDialog() {
     setMessage('');
 
     if (isHls(url) && Hls.isSupported()) {
-      hls = new Hls({ enableWorker: true });
+      // Tunnel actif : manifestes, clés et segments passent par le compagnon
+      // (donc par WireGuard) au lieu du réseau du navigateur.
+      hls = new Hls(hlsOptions());
       hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -51,7 +55,7 @@ export function PlayerDialog() {
         hls?.destroy();
       });
     } else {
-      video.src = url;
+      video.src = isTunnelActive() ? tunnelUrl(url) : url;
       const onReady = () => {
         if (cancelled) return;
         setState('playing');
@@ -72,7 +76,7 @@ export function PlayerDialog() {
       video.removeAttribute('src');
       video.load();
     };
-  }, [url, embedUrl]);
+  }, [url, embedUrl, tunnelRunning]);
 
   if (!player || player.type === 'audio') return null;
 
@@ -142,6 +146,7 @@ export function PlayerDialog() {
           <DialogTitle className="modal-title">{player.title}</DialogTitle>
           <DialogDescription className="sr-only">Lecteur pour {player.title}</DialogDescription>
           {player.isLive ? <span className="live-label"><span className="live-dot" />Direct</span> : null}
+          {tunnelRunning && isTunnelActive() ? <span className="tunnel-badge">Tunnel US</span> : null}
           {!player.isLive ? <Button type="button" variant="secondary" size="sm" className="btn btn-secondary btn-sm" onClick={handleDownload} disabled={busy}><FaDownload /> {busy ? '…' : 'Télécharger'}</Button> : null}
           <DialogClose asChild>
             <Button type="button" variant="ghost" size="icon" className="icon-button" aria-label="Fermer"><FaTimes /></Button>

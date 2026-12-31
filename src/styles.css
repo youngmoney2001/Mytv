@@ -661,6 +661,26 @@ html, body, * {
 .connected-source { display: flex; align-items: center; gap: 8px; margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .playlist-list { margin-top: 17px; }
 
+/* Tunnel Wireproxy (sortie États-Unis) */
+.tunnel-settings .hint { line-height: 1.6; }
+.tunnel-state { margin: 2px 0 14px; align-items: flex-start; line-height: 1.5; }
+.tunnel-state-absent { color: var(--gold); }
+.tunnel-state-pret { color: var(--muted); }
+.tunnel-state-actif-hors-us { color: var(--gold); }
+.tunnel-state-actif-inconnu { color: var(--muted); }
+.tunnel-textarea { width: 100%; min-height: 148px; padding: 10px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.55; resize: vertical; }
+.tunnel-textarea-sm { min-height: 66px; }
+.tunnel-file-row { align-items: center; margin-top: 10px; }
+.tunnel-file-row .hint { margin: 0; }
+.tunnel-toggle { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.tunnel-toggle input { margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; }
+.tunnel-toggle strong { color: var(--text); font-weight: 600; }
+.tunnel-error { margin-top: 13px; align-items: flex-start; color: var(--gold); line-height: 1.6; }
+.tunnel-log { margin-top: 14px; color: var(--muted); font-size: 11px; }
+.tunnel-log summary { cursor: pointer; }
+.tunnel-log pre { max-height: 190px; margin: 8px 0 0; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); white-space: pre-wrap; font-size: 10px; line-height: 1.5; }
+.tunnel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hover); font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+
 /* Téléchargements */
 .download-item { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; padding: 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .download-thumb { width: 54px; height: 72px; flex: 0 0 54px; object-fit: cover; border-radius: 5px; background: var(--surface-3); }

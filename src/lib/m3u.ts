@@ -1,4 +1,5 @@
 import type { Channel } from '../types';
+import { tunnelFetch } from './tunnel';
 
 /** Parse un contenu M3U / M3U8 en liste de chaînes. */
 export function parseM3U(text: string, fallbackCountry = ''): Channel[] {
@@ -33,9 +34,13 @@ export function parseM3U(text: string, fallbackCountry = ''): Channel[] {
   return out;
 }
 
-/** Charge une playlist M3U depuis une URL (depuis le navigateur). */
+/**
+ * Charge une playlist M3U depuis une URL (depuis le navigateur).
+ * Passe par le tunnel WireGuard quand il est actif : la playlist est alors
+ * téléchargée depuis l'IP américaine, ce que certains fournisseurs exigent.
+ */
 export async function fetchM3U(url: string): Promise<Channel[]> {
-  const res = await fetch(url, { mode: 'cors' });
+  const res = await tunnelFetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} en chargeant la playlist`);
   const text = await res.text();
   if (!text.includes('#EXTM3U') && !text.includes('#EXTINF')) {

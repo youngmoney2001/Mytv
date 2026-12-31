@@ -7,6 +7,7 @@ import { useStore } from '../lib/store';
 import { clientFrom } from '../lib/xtream';
 import { fetchM3U, tryHostName } from '../lib/m3u';
 import { uid } from '../lib/utils';
+import { TunnelCard } from '../components/TunnelCard';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -85,7 +86,7 @@ export function Settings() {
   return (
     <div className="page settings-page">
       <div className="page-heading">
-        <div><div className="eyebrow">CONFIGURATION</div><h1 className="page-title"><FaCog className="title-icon" /> Paramètres</h1><p className="page-sub">Connecte tes sources et garde tes préférences dans ce navigateur.</p></div>
+        <div><div className="eyebrow">CONFIGURATION</div><h1 className="page-title"><FaCog className="title-icon" /> Paramètres</h1><p className="page-sub">Connecte tes sources, garde tes préférences dans ce navigateur et pilote le tunnel États-Unis.</p></div>
       </div>
 
       <div className="settings-grid">
@@ -124,6 +125,8 @@ export function Settings() {
             </div>
             {xtream ? <div className="connected-source"><span className="status-dot" /><span>Source active : <strong>{xtream.server}</strong> · {xtream.username}</span></div> : null}
           </Card>
+
+          <TunnelCard />
 
           <Card className="card-box shadow-none">
             <h3><FaLink className="title-icon" /> Playlists M3U</h3>
