@@ -365,6 +365,8 @@ async function statusPayload() {
       autostart: AUTOSTART,
       tokenRequired: Boolean(TOKEN),
       exposed: HOST !== '127.0.0.1',
+      // Faux Wireproxy de développement : proxies directs, aucun tunnel réel.
+      demo: /wireproxy-demo/i.test(`${manager.version} ${manager.bin}`),
     },
     wireproxy: {
       installed: manager.installed,

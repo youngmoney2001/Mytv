@@ -48,6 +48,8 @@ export type TunnelStatus = {
     autostart?: boolean;
     tokenRequired?: boolean;
     exposed?: boolean;
+    /** Le compagnon utilise le faux Wireproxy de démonstration (aucun tunnel réel). */
+    demo?: boolean;
   };
   wireproxy: {
     installed: boolean;
@@ -337,6 +339,11 @@ export async function ensureTunnelStarted(
   if (!status) return null;
   if (status.wireproxy.running) return { status, exit: status.exit, started: false };
   if (!prefs.autoStart || !status.wireproxy.installed || !status.activeProfile) {
+    return { status, started: false };
+  }
+  // Mode démonstration (bac à sable, CI) : on n'active pas un tunnel factice qui
+  // ferait passer les flux par une machine sans accès aux sources.
+  if (status.companion.demo) {
     return { status, started: false };
   }
   try {

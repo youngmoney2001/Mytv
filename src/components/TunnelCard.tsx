@@ -548,6 +548,15 @@ export function TunnelCard() {
       </div>
 
       {error ? <div className="inline-note tunnel-error"><FaExclamationTriangle /><span>{error}</span></div> : null}
+      {status?.companion.demo ? (
+        <div className="inline-note tunnel-state tunnel-state-pret">
+          <FaShieldAlt />
+          <span>
+            Mode démonstration : le compagnon utilise <code>companion/bin/wireproxy-demo.mjs</code> (aucun tunnel
+            WireGuard réel, auto-démarrage désactivé). Installe Wireproxy pour un vrai tunnel.
+          </span>
+        </div>
+      ) : null}
       {!companionHasToken() && status?.companion.tokenRequired ? (
         <div className="inline-note tunnel-error">
           <FaExclamationTriangle />
