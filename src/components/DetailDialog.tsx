@@ -205,8 +205,8 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
   return (
     <Dialog open={!player} onOpenChange={(open) => { if (!open && !player) onClose(); }}>
       <DialogContent
-        className="modal !z-[100] !gap-0 !p-0"
-        overlayClassName="z-[100]"
+        className="modal detail-modal !z-[100] !gap-0 !p-0"
+        overlayClassName="modal-overlay z-[100]"
         showCloseButton={false}
       >
         <div className="modal-head">
@@ -220,7 +220,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
           </DialogClose>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body detail-modal-body">
           {isSource ? (
             <div className="banner info">
               <FaLink /><div>
@@ -274,7 +274,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
                   <div className="detail-fade" />
                   <div className="detail-head">
                     {poster ? <img className="detail-poster" src={poster} alt={`Affiche de ${title}`} decoding="async" /> : null}
-                    <div>
+                    <div className="detail-head-copy">
                       <h2 className="detail-title">{title}</h2>
                       <div className="detail-meta">
                         {detail?.year || current.year ? <span>{detail?.year || current.year}</span> : null}
@@ -288,7 +288,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
                 </div>
               ) : null}
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+              <div className="detail-actions">
                 {sourceUrl ? <Button className="btn btn-primary" onClick={() => playUrl(sourceUrl)} variant="default" type="button"><FaPlay /> Lire</Button> : null}
                 {sourceUrl ? <Button className="btn btn-secondary" onClick={() => handleDownload(sourceUrl)} disabled={busy} variant="secondary" type="button"><FaDownload /> Télécharger</Button> : null}
                 {!sourceUrl && !isSource && xtream ? (
@@ -301,15 +301,15 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
                 ) : null}
               </div>
 
-              {detail?.tagline ? <div style={{ color: 'var(--muted)', fontStyle: 'italic', marginBottom: 8 }}>{detail.tagline}</div> : null}
+              {detail?.tagline ? <div className="detail-tagline">{detail.tagline}</div> : null}
               <p className="detail-overview">
                 {detail?.overview || current.overview || 'Aucun synopsis disponible pour ce titre.'}
               </p>
 
               {seriesLoading ? <Spinner label="Chargement des saisons et épisodes…" /> : null}
               {seasons.length ? (
-                <div style={{ marginTop: 22 }}>
-                  <h3 style={{ margin: '0 0 12px', fontSize: 15 }}>Épisodes</h3>
+                <div className="detail-section detail-episodes">
+                  <h3 className="detail-section-title">Épisodes</h3>
                   <Tabs value={selectedSeason} onValueChange={setSelectedSeason}>
                     <TabsList className="tabs">
                       {seasons.map((season) => {
@@ -339,15 +339,15 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
               ) : null}
 
               {detail?.trailer ? (
-                <div className="trailer-box">
-                  <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Bande-annonce</h3>
+                <div className="trailer-box detail-section">
+                  <h3 className="detail-section-title">Bande-annonce</h3>
                   <iframe className="trailer-frame" src={`https://www.youtube.com/embed/${detail.trailer}`} title="Bande-annonce" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
                 </div>
               ) : null}
 
               {detail?.cast.length ? (
-                <div style={{ marginTop: 24 }}>
-                  <h3 style={{ margin: '0 0 12px', fontSize: 15 }}>Distribution</h3>
+                <div className="detail-section detail-cast">
+                  <h3 className="detail-section-title">Distribution</h3>
                   <div className="cast-list">
                     {detail.cast.map((member) => (
                       <div className="cast-card" key={`${member.name}-${member.character}`}>
@@ -369,7 +369,7 @@ export function DetailDialog({ item, onClose }: { item: MediaItem; onClose: () =
           ) : null}
 
           {detail?.similar.length ? (
-            <div style={{ marginTop: 28 }}>
+            <div className="detail-section detail-similar">
               <MediaRow title="Titres similaires" items={detail.similar} onOpen={openDetail} />
             </div>
           ) : null}
