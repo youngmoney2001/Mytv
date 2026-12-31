@@ -49,7 +49,11 @@ compagnon les lit au démarrage (`companion/lib/env.mjs`). Une variable Render n
 vide reste prioritaire, donc tu peux surcharger un secret dans le tableau de bord
 sans modifier le dépôt — ou tout sortir du dépôt avec `npm run env:render`
 (`--apply --deploy`). `npm run verify:bundle` vérifie qu'aucun secret `YAZZY_*`
-n'atterrit dans le bundle. Checklist et rotation : [`docs/production.md`](docs/production.md).
+n'atterrit dans le bundle.
+
+**Déploiement pas à pas** (écran par écran, sans terminal) :
+[`docs/deploiement-pas-a-pas.md`](docs/deploiement-pas-a-pas.md).
+Checklist, rotation des secrets et coûts : [`docs/production.md`](docs/production.md).
 
 1. Installer les dépendances :
 

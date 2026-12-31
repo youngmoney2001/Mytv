@@ -1,0 +1,44 @@
+# Vérifications automatiques de Yazzy TV, à chaque push et pull request.
+#
+# Elles sont identiques à celles que Render exécute avant de publier :
+# typecheck, tests du tunnel/HLS/sondage, catalogue films/séries, injection
+# des variables, build de production et absence de secret dans le bundle.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Types, tests et build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Vérifier les types
+        run: npm run typecheck
+
+      - name: Tests tunnel, catalogue et variables
+        run: npm run test:all
+
+      - name: Build de production
+        run: npm run build
+
+      - name: Aucun secret dans le bundle
+        run: npm run verify:bundle
