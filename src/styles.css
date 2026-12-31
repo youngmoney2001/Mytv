@@ -474,7 +474,7 @@ html, body, * {
 .media-title { min-height: 2.6em; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
 .media-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted-2); font-size: 10.5px; }
 .media-type { padding-left: 7px; border-left: 1px solid var(--line); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 22px 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 22px 16px; }
 .grid.channels { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 10px; }
 
 /* Cartes de chaînes courtes pour les aperçus. */
@@ -993,13 +993,14 @@ html, body, * {
 .row-scroller, .grid { align-items: flex-start; }
 .row-scroller { padding-top: 6px; }
 .media-card {
-  --media-card-width: 178px;
+  --media-card-width: 210px;
   position: relative;
   z-index: 0;
   flex-basis: var(--media-card-width);
   width: var(--media-card-width);
   transition: transform 0.2s ease, filter 0.2s ease;
 }
+.grid .media-card { flex-basis: auto; width: 100%; }
 .media-card:hover, .media-card:focus-within, .media-card.is-hovered { z-index: 2; transform: translateY(-3px); }
 .media-poster-wrap { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
 .media-card:hover .media-poster-wrap, .media-card:focus-within .media-poster-wrap, .media-card.is-hovered .media-poster-wrap {
@@ -1040,16 +1041,21 @@ html, body, * {
 .inline-details-action { margin-top: 10px; }
 .media-image-details {
   position: absolute;
-  inset: 0;
+  inset: auto 8px 8px;
   z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  background: linear-gradient(0deg, rgba(5, 12, 23, 0.97) 0%, rgba(5, 12, 23, 0.82) 58%, rgba(5, 12, 23, 0.28) 100%);
+  gap: 8px;
+  max-height: 58%;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(105, 160, 255, 0.28);
+  border-radius: 6px;
+  background: linear-gradient(0deg, rgba(5, 12, 23, 0.98) 0%, rgba(5, 12, 23, 0.9) 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
   pointer-events: none;
 }
-.media-image-copy { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.media-image-copy { display: flex; flex: 0 1 auto; min-height: 0; flex-direction: column; overflow: hidden; }
 .media-image-title {
   flex: 0 0 auto;
   color: #fff;
@@ -1057,18 +1063,17 @@ html, body, * {
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
-  padding-right: 34px;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 .media-image-details .media-inline-description {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
   padding-right: 4px;
 }
-.media-image-action { align-self: flex-end; flex: 0 0 auto; margin-top: 0; pointer-events: auto; white-space: nowrap; }
+.media-image-action { align-self: flex-end; flex: 0 0 auto; max-width: 100%; margin-top: 0; pointer-events: auto; white-space: nowrap; }
 .channel-card {
   flex-wrap: wrap;
   transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
@@ -1126,7 +1131,8 @@ html, body, * {
   .detail-hero, .detail-head { min-height: 240px; }
 }
 @media (max-width: 520px) {
-  .media-card { --media-card-width: 145px; }
+  .media-card { --media-card-width: 180px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
   .modal { width: calc(100% - 20px); }
   .modal-head { gap: 8px; }
   .detail-hero, .detail-head { min-height: 220px; }
@@ -1162,8 +1168,8 @@ html, body, * {
 }
 
 @media (max-width: 520px) {
-  .media-image-details { gap: 8px; padding: 10px; }
-  .media-image-title { font-size: 13px; padding-right: 30px; }
+  .media-image-details { inset: auto 6px 6px; gap: 7px; padding: 10px; }
+  .media-image-title { font-size: 13px; }
   .media-image-action { padding: 6px 8px; font-size: 10px; }
   .channel-inline-details, .channel-row-inline-details { align-items: flex-start; }
   .channel-inline-details .inline-details-action, .channel-row-inline-details .inline-details-action { width: 100%; }
