@@ -52,7 +52,9 @@ export function Layout({ page, setPage, query, onQueryChange, onSearch, children
     <div className="app">
       <header className="topbar">
         <Button className="brand" onClick={() => navigate('home')} aria-label="Yazzy TV · Accueil" variant="ghost" size="unstyled" type="button">
-          <span className="brand-mark"><FaTv /></span>
+          <span className="brand-mark">
+            <img className="brand-logo" src="/yazzy-tv-logo.png" alt="" width="34" height="34" />
+          </span>
           <span className="brand-name">Yazzy <span>TV</span></span>
         </Button>
 

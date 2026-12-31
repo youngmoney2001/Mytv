@@ -58,17 +58,16 @@ a { color: inherit; text-decoration: none; }
 img { display: block; }
 svg { flex-shrink: 0; }
 ::selection { background: rgba(59, 130, 246, 0.4); }
-html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
-::-webkit-scrollbar { width: 10px; height: 8px; }
-::-webkit-scrollbar-track { border-radius: 999px; background: rgba(7, 17, 31, 0.35); }
-::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #4c6f96, #263e59);
-  background-clip: padding-box;
+/* Keep every scroll container scrollable without displaying a scrollbar. */
+html, body, * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
-::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #69a0ff, #36526f); background-clip: padding-box; }
-::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 
 /* Navigation principale : en-tête horizontal, comme un service TV. */
 .app { min-height: 100vh; background: var(--bg); }
@@ -100,12 +99,11 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   height: 34px;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 7px;
-  background: #173c70;
-  color: #a9c9ff;
-  font-size: 16px;
-  border: 1px solid #28568d;
+  background: transparent;
 }
+.brand-logo { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .brand-name { font-size: 21px; font-weight: 780; letter-spacing: -1.1px; }
 .brand-name span { margin-left: 4px; color: #81afff; font-weight: 450; }
 .primary-nav { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
@@ -363,42 +361,26 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
 .featured-media-fallback { flex-direction: column; gap: 12px; padding: 24px; color: #a9c9ff; text-align: center; }
 .featured-media-fallback > svg { font-size: 38px; }
 .featured-media-fallback > span { max-width: 28ch; font-size: 13px; }
-.featured-carousel-controls { position: relative; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 20px 14px; }
-.featured-carousel-arrow {
-  width: 38px;
-  height: 38px;
-  border: 1px solid rgba(182, 210, 255, 0.2);
-  border-radius: 50%;
-  background: rgba(11, 25, 43, 0.82);
-  color: #d7e5f7;
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.16);
-  transition: transform 0.2s, border-color 0.2s, background 0.2s, color 0.2s;
-}
-.featured-carousel-arrow:hover { transform: translateY(-1px); border-color: rgba(105, 160, 255, 0.55); background: rgba(59, 130, 246, 0.24); color: #fff; }
-.featured-carousel-arrow:focus-visible, .featured-carousel-dot:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+.featured-carousel-controls { position: relative; z-index: 4; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 12px 14px; }
+.featured-carousel-dot:focus-visible { outline: 2px solid #ff7180; outline-offset: 3px; }
 .featured-carousel-dots {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
-  max-width: min(62%, 560px);
+  max-width: 100%;
   overflow-x: auto;
-  padding: 5px 8px;
-  border: 1px solid rgba(182, 210, 255, 0.13);
-  border-radius: 999px;
-  background: rgba(7, 17, 31, 0.72);
-  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(12px);
-  scrollbar-width: thin;
-  scrollbar-color: #4c6f96 transparent;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
-.featured-carousel-dots::-webkit-scrollbar { height: 4px; }
-.featured-carousel-dots::-webkit-scrollbar-track { background: transparent; }
-.featured-carousel-dots::-webkit-scrollbar-thumb { border: 0; background: #4c6f96; }
 .featured-carousel-dot {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -412,7 +394,7 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   color: inherit;
   transition: background 0.2s;
 }
-.featured-carousel-dot:hover { background: rgba(105, 160, 255, 0.1); }
+.featured-carousel-dot:hover { background: transparent; }
 .featured-carousel-dot-track {
   position: relative;
   display: block;
@@ -420,32 +402,42 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   width: 8px;
   height: 8px;
   overflow: hidden;
-  border: 1px solid rgba(169, 201, 255, 0.32);
+  border: 0;
   border-radius: 999px;
-  background: #263e59;
-  box-shadow: inset 0 0 0 1px rgba(7, 17, 31, 0.25);
-  transition: width 0.25s, height 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s, transform 0.2s;
+  background: #8b8b8b;
+  box-shadow: none;
+  transition: width 0.25s, height 0.25s, background 0.25s, transform 0.2s;
 }
-.featured-carousel-dot:hover .featured-carousel-dot-track { transform: scale(1.15); border-color: rgba(105, 160, 255, 0.7); background: #69a0ff; }
+.featured-carousel-dot:hover .featured-carousel-dot-track { transform: scale(1.15); background: #b5b5b5; }
 .featured-carousel-dot.active .featured-carousel-dot-track {
   width: 28px;
   height: 8px;
-  border-color: rgba(196, 220, 255, 0.65);
-  background: rgba(105, 160, 255, 0.2);
-  box-shadow: 0 0 0 3px rgba(105, 160, 255, 0.08), 0 0 16px rgba(105, 160, 255, 0.2);
+  border: 0;
+  background: #ff4d5a;
+  box-shadow: none;
 }
 .featured-carousel-dot-progress {
   display: block;
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #3b82f6 0%, #69a0ff 58%, #c4dcff 100%);
-  box-shadow: 0 0 10px rgba(105, 160, 255, 0.45);
+  background: linear-gradient(90deg, #ff7b85 0%, #ff4d5a 70%);
+  box-shadow: none;
   transform-origin: left center;
   animation: featuredDotProgress 5s linear forwards;
 }
 @keyframes featuredDotProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.featured-carousel-counter { min-width: 42px; color: #b2c2d4; font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
+.featured-carousel-counter.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .featured-loading .state, .featured-error-state .state { min-height: 260px; }
 .featured-error-state { display: flex; flex-direction: column; align-items: center; }
 .featured-error-state > .btn { margin-top: -22px; }
@@ -463,13 +455,7 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   overflow-x: auto;
   padding: 2px 0 14px;
   scroll-behavior: smooth;
-  scrollbar-width: thin;
-  scrollbar-color: #4c6f96 rgba(29, 52, 78, 0.35);
 }
-.row-scroller::-webkit-scrollbar { height: 8px; }
-.row-scroller::-webkit-scrollbar-track { background: rgba(29, 52, 78, 0.35); }
-.row-scroller::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #69a0ff, #36526f); background-clip: padding-box; }
-.row-scroller::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #a9c9ff, #4c6f96); background-clip: padding-box; }
 .result-count { color: var(--muted-2); font-size: 11.5px; white-space: nowrap; }
 .load-more { padding-top: 20px; text-align: center; }
 
@@ -962,8 +948,6 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   .featured-hero-title { font-size: 32px; letter-spacing: -1px; }
   .featured-hero-description { -webkit-line-clamp: 2; }
   .featured-hero-channel-logos { top: 14px; right: 14px; }
-  .featured-carousel-controls { gap: 7px; padding-right: 12px; padding-left: 12px; }
-  .featured-carousel-dots { max-width: 58%; }
   .sport-featured-carousel { --featured-slide-width: 94%; }
   .sport-featured-content .featured-hero-copy { width: 84%; }
   .sport-programs-head h2 { font-size: 16px; }
@@ -983,8 +967,6 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
   .featured-hero-visual-cue { right: 14px; bottom: 14px; }
   .featured-channel-logo-button { width: 38px; height: 38px; }
   .featured-team-fallback img { width: 58px; height: 58px; }
-  .featured-carousel-counter { display: none; }
-  .featured-carousel-dots { max-width: 72%; }
   .sport-featured-section { margin-bottom: 20px; }
   .sport-featured-carousel { --featured-slide-width: 96%; }
   .sport-featured-content .featured-hero-copy { width: 94%; }
@@ -1000,7 +982,7 @@ html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   .featured-3d-slide { transition: opacity 0.3s ease; }
-  .featured-carousel-arrow, .featured-carousel-dot, .featured-carousel-dot-track, .featured-channel-logo-button, .featured-hero-visual-cue { transition: none; }
+  .featured-carousel-dot, .featured-carousel-dot-track, .featured-channel-logo-button, .featured-hero-visual-cue { transition: none; }
   .featured-carousel-dot:hover .featured-carousel-dot-track { transform: none; }
   .featured-carousel-dot-progress { animation: none; transform: scaleX(1); }
   .row-scroller { scroll-behavior: auto; }

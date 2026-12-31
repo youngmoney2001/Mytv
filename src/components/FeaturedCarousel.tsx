@@ -2,7 +2,6 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
-import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 
 const AUTOPLAY_MS = 5000;
@@ -433,9 +432,6 @@ export function FeaturedCarousel<T>({
 
       {items.length > 1 ? (
         <div className="featured-carousel-controls">
-          <Button type="button" variant="ghost" size="icon" className="icon-button featured-carousel-arrow" onClick={previous} aria-label="Diapositive précédente">
-            <FaChevronLeft />
-          </Button>
           <div className="featured-carousel-dots" role="group" aria-label="Choisir une diapositive">
             {items.map((item, index) => {
               const isActive = index === activeIndex;
@@ -462,10 +458,7 @@ export function FeaturedCarousel<T>({
               );
             })}
           </div>
-          <span className="featured-carousel-counter" aria-live="polite">{activeIndex + 1} / {items.length}</span>
-          <Button type="button" variant="ghost" size="icon" className="icon-button featured-carousel-arrow" onClick={next} aria-label="Diapositive suivante">
-            <FaChevronRight />
-          </Button>
+          <span className="featured-carousel-counter sr-only" aria-live="polite">{activeIndex + 1} / {items.length}</span>
         </div>
       ) : null}
     </section>
