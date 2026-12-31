@@ -36,19 +36,20 @@ Application web de streaming et de TV construite avec React 19, Vite et TypeScri
 
 ## Configuration et lancement
 
-**Variables d'environnement.** `.env` n'est jamais commité ; seuls les modèles
-`.env.example` et `.env.production.example` le sont. En production, les valeurs sont
-saisies dans le tableau de bord Render (`sync: false` dans `render.yaml`) ou poussées
-depuis ta machine :
+**Variables d'environnement.** Les valeurs vivent dans le dépôt (privé), pour que
+Render n'ait rien à configurer :
 
-```bash
-cp .env.production.example .env                                            # valeurs locales, ignorées par Git
-RENDER_API_KEY=rnd_xxx npm run env:render -- --from .env                # simulation (diff masqué)
-RENDER_API_KEY=rnd_xxx npm run env:render -- --from .env --apply --deploy
-```
+- `.env` — jeton TMDB, jeton du compagnon (déjà généré, identique dans
+  `VITE_COMPANION_TOKEN` et `YAZZY_COMPANION_TOKEN`), profils WireGuard ;
+- `.env.production` — `VITE_COMPANION_URL`, chargé uniquement par `vite build`.
 
-Les `VITE_*` sont figées au build : après un changement, il faut redéployer le service
-statique. Détails et checklist : [`docs/production.md`](docs/production.md).
+Il ne reste que **deux valeurs à coller** depuis GitHub : `VITE_TMDB_TOKEN` et
+`YAZZY_PROFILE_US_B64` (`base64 -w0 us.conf`). Le site les compile au build ; le
+compagnon les lit au démarrage (`companion/lib/env.mjs`). Une variable Render non
+vide reste prioritaire, donc tu peux surcharger un secret dans le tableau de bord
+sans modifier le dépôt — ou tout sortir du dépôt avec `npm run env:render`
+(`--apply --deploy`). `npm run verify:bundle` vérifie qu'aucun secret `YAZZY_*`
+n'atterrit dans le bundle. Checklist et rotation : [`docs/production.md`](docs/production.md).
 
 1. Installer les dépendances :
 

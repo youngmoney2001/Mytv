@@ -53,8 +53,8 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # URL vide : l'application appelle /companion, relayé par nginx.
-        VITE_COMPANION_URL: ""
+        # URL relative : nginx relaie /companion, le navigateur ne sort pas du domaine.
+        VITE_COMPANION_URL: /companion
         VITE_COMPANION_TOKEN: ${COMPANION_TOKEN:?Définis COMPANION_TOKEN dans .env}
         VITE_TMDB_TOKEN: ${VITE_TMDB_TOKEN:-}
     image: yazzy-tv:local

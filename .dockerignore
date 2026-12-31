@@ -4,10 +4,11 @@ dist-ssr
 .git
 .github
 .local
-.env
-.env.*
-!.env.example
-!.env.docker.example
+# `.env` et `.env.production` sont nécessaires au build Vite et au démarrage du
+# compagnon : ils sont donc inclus dans le contexte Docker (voir docs/production.md).
+.env.example
+.env.docker.example
+.env.production.example
 __pycache__
 *.pyc
 .DS_Store

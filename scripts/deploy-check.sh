@@ -66,7 +66,21 @@ npm run --silent build
 [ -f dist/index.html ] || ko "dist/index.html manquant après le build"
 ok "dist/ généré ($(du -sh dist | cut -f1))"
 
+step "Fuite de secrets"
+node scripts/check-bundle-secrets.mjs || ko "un secret du .env apparaît dans le bundle"
+ok "aucun secret serveur dans le bundle"
+
 step "Contrôles de configuration"
+# Les valeurs vivent dans les fichiers versionnés, pas dans l'environnement du shell.
+for env_file in .env .env.production; do
+  if [ -f "$env_file" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "./$env_file"
+    set +a
+    ok "$env_file chargé"
+  fi
+done
 if printf '%s' "${VITE_COMPANION_TOKEN:-}" | grep -q .; then
   ok "VITE_COMPANION_TOKEN défini (compilé dans le bundle)"
 else
@@ -76,6 +90,16 @@ if printf '%s' "${VITE_COMPANION_URL:-}" | grep -q .; then
   ok "VITE_COMPANION_URL = $VITE_COMPANION_URL"
 else
   printf '\033[1;33m  ! VITE_COMPANION_URL absent : l’application appellera /companion en relatif (Vite/nginx).\033[0m\n'
+fi
+if printf '%s' "${VITE_TMDB_TOKEN:-}" | grep -q .; then
+  ok "VITE_TMDB_TOKEN défini (fiches et catalogue TMDB)"
+else
+  printf '\033[1;33m  ! VITE_TMDB_TOKEN vide : films/séries limités au catalogue Fluxora, sans fiches TMDB ni liste d’épisodes complète.\033[0m\n'
+fi
+if printf '%s' "${YAZZY_PROFILE_US_B64:-}" | grep -q .; then
+  ok "YAZZY_PROFILE_US_B64 défini (profil WireGuard envoyé au compagnon)"
+else
+  printf '\033[1;33m  ! YAZZY_PROFILE_US_B64 vide : le compagnon n’aura aucun profil au premier démarrage.\033[0m\n'
 fi
 if command -v wireproxy >/dev/null 2>&1; then
   ok "Wireproxy disponible : $(wireproxy -v 2>&1 | head -n1)"

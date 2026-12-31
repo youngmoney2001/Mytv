@@ -1,62 +1,69 @@
 # Mise en production — Yazzy TV
 
 Objectif : une application prête à l'emploi sur Render, où **chaque film/série affiché
-est lisible et complet**, et où **aucun secret ne vit dans Git**.
+est lisible et complet**, et où les valeurs de configuration voyagent **avec le dépôt
+privé** (aucune saisie dans Render, aucune machine locale nécessaire).
 
 ---
 
 ## 1. Où vivent les variables d'environnement ?
 
-`.env` est ignoré par Git (`.gitignore` : `.env`, `.env.*`). C'est volontaire : un
-dépôt privé ne protège pas une clé — elle reste dans l'historique Git, dans les
-clones et dans les sauvegardes. Le dépôt contient seulement des modèles :
+Tu n'as le code que sur GitHub : les valeurs voyagent donc **avec le dépôt**, comme
+tu l'as demandé. Le dépôt doit rester **privé**.
 
-| Fichier | Contenu | Versionné |
+| Fichier | Rôle | Versionné |
 | --- | --- | --- |
-| `.env.example` | TMDB + compagnon local (développement) | oui |
-| `.env.production.example` | toutes les variables Render, valeurs vides | oui |
-| `.env` | tes vraies valeurs | **jamais** |
-| `render.yaml` | noms des variables + `sync: false` (jamais les valeurs) | oui |
+| `.env` | valeurs partagées : jeton TMDB, jeton du compagnon, profils WireGuard | **oui** |
+| `.env.production` | `VITE_COMPANION_URL` (chargé uniquement par `vite build`) | **oui** |
+| `.env.example`, `.env.production.example`, `.env.docker.example` | modèles vides pour documenter | oui |
+| `.env.local` | surcharges personnelles | non |
 
-Render reçoit les valeurs de trois façons, au choix.
+### Comment Render les récupère, sans rien configurer
 
-### a) Tableau de bord Render (recommandé)
+1. **Site statique** — `vite build` lit `.env` puis `.env.production` : les `VITE_*`
+   sont compilées dans le bundle. Rien à saisir dans le tableau de bord.
+2. **Compagnon (Docker)** — `companion/Dockerfile` copie `.env` et
+   `.env.production` dans l'image ; `companion/lib/env.mjs` les charge au démarrage
+   (`loadDotEnv`). Rien à saisir dans le tableau de bord.
+3. **Priorité** : une variable définie dans Render **et non vide** gagne sur le
+   fichier. Une variable Render laissée vide est ignorée (côté site :
+   `vite.config.ts` retire les `VITE_*` vides avant le chargement ; côté compagnon :
+   `loadDotEnv` ne remplace que les valeurs absentes ou vides). Tu peux donc
+   surcharger un secret dans le tableau de bord sans toucher au dépôt.
 
-`render.yaml` déclare les variables avec `sync: false` : au premier déploiement du
-Blueprint, Render **demande** chaque valeur, puis les chiffre côté serveur. Ensuite :
-Service → Environment → Add/Edit. Aucune valeur n'apparaît dans le dépôt.
+### Les deux valeurs que je ne peux pas générer
 
-### b) Pousser `.env` vers Render en une commande
+À renseigner une fois dans `.env`, directement depuis l'éditeur GitHub (bouton
+crayon → *Commit changes*) :
 
-```bash
-cp .env.production.example .env         # renseigne les valeurs (jamais commité)
-RENDER_API_KEY=rnd_xxx npm run env:render -- --from .env                  # simulation
-RENDER_API_KEY=rnd_xxx npm run env:render -- --from .env --apply --deploy
-```
+| Clé | Où la trouver |
+| --- | --- |
+| `VITE_TMDB_TOKEN` | themoviedb.org → Settings → API → **API Read Access Token** (`eyJ…`) |
+| `YAZZY_PROFILE_US_B64` | `base64 -w0 us.conf` sur ton `.conf` WireGuard |
 
-- `RENDER_API_KEY` se crée dans Render → Account Settings → API Keys (droits limités).
-- Les clés `VITE_*` partent sur le service **statique**, les `YAZZY_*` sur le **compagnon**.
-- Le script affiche les valeurs masquées (`abcd…op (16 car.)`), refuse les incohérences
-  (jetons différents, URL relative, profil WireGuard qui n'est pas un `.conf`) et ne
-  redéploie que les services modifiés.
-- Sans `--apply`, rien n'est écrit : tu vois d'abord le diff.
+Le jeton du compagnon est déjà généré et **identique** dans `VITE_COMPANION_TOKEN`
+et `YAZZY_COMPANION_TOKEN` : la paire site ↔ compagnon fonctionne dès le premier
+déploiement. Pour le changer : `openssl rand -hex 32`, remplacer les **deux** lignes,
+commit, redéploiement.
 
-### c) Secret File (compagnon uniquement)
+### Vérifications automatiques
 
-Pour un `.conf` WireGuard que tu ne veux pas coller en variable, Render permet un
-Secret File monté dans `/data`. Le compagnon lit les profils de `YAZZY_COMPANION_HOME`
-(`/data`) : dépose `us.conf` à cet endroit, il est repris au redémarrage grâce au disque.
+- `npm run verify:bundle` : prouve qu'aucun secret strictement serveur (`YAZZY_*`)
+  n'entre dans le bundle. Le jeton du compagnon est public par construction (il est
+  compilé en `VITE_COMPANION_TOKEN`) : c'est lui qui protège le relais, pas un secret
+  de navigateur. Pour un usage large, ajoute Cloudflare Access devant le compagnon.
+- `npm run env:render` (optionnel) : si tu préfères sortir les valeurs du dépôt,
+  `RENDER_API_KEY=… npm run env:render -- --from .env --apply --deploy` les pousse
+  vers les deux services. Elles deviennent prioritaires sur les fichiers.
+- Rotation en cas de fuite : révoque le jeton TMDB, régénère la paire compagnon,
+  supprime le profil WireGuard compromis, puis redéploie.
 
-### Ce qu'il faut retenir sur les `VITE_*`
+### Ce que le dépôt privé ne protège pas
 
-Elles sont **compilées dans le bundle** au moment du build. Changer `VITE_TMDB_TOKEN`
-ou `VITE_COMPANION_TOKEN` n'a aucun effet tant que le service statique n'est pas
-redéployé — d'où `--deploy`. Corollaire : le jeton du compagnon est visible dans le
-JavaScript envoyé au navigateur. C'est acceptable pour un usage personnel ; pour un
-usage large, place le compagnon derrière Cloudflare Access / un Private Service et
-garde la vérification d'origine (`YAZZY_COMPANION_ALLOWED_ORIGINS`).
-
----
+Un secret committé reste dans l'historique Git, dans les clones et dans les
+sauvegardes, même après suppression du fichier. Acceptable pour un projet personnel
+privé ; pas pour un dépôt qui deviendra public un jour. Dans ce cas, révoque les
+clés d'abord, réécris l'historique (`git filter-repo`) ensuite.
 
 ## 2. Catalogue films/séries : lisible et complet
 
@@ -122,15 +129,15 @@ vérification partielle Bleach S1É1 · API en cours (202)
 
 ## 3. Checklist de mise en ligne
 
-1. `cp .env.production.example .env` puis renseigner : `VITE_TMDB_TOKEN`,
-   `VITE_COMPANION_URL`, `VITE_COMPANION_TOKEN`, `YAZZY_COMPANION_TOKEN`,
-   `YAZZY_COMPANION_ALLOWED_ORIGINS`, `YAZZY_PROFILE_US_B64`.
-   Générer les jetons : `openssl rand -hex 32`. Encoder le profil : `base64 -w0 us.conf`.
+1. Renseigner `VITE_TMDB_TOKEN` et `YAZZY_PROFILE_US_B64` dans le `.env` du dépôt
+   (le reste est déjà configuré). Encoder le profil : `base64 -w0 us.conf`.
 2. `npm run deploy:check` en local : Node ≥ 20, typecheck, **tunnel + catalogue +
    variables**, build, présence du jeton, `docker-compose.yml`.
 3. Blueprint Render (`render.yaml`) : le build échoue si un test échoue
    (`npm run verify:deploy`), l'image du compagnon teste son démarrage.
-4. `RENDER_API_KEY=… npm run env:render -- --from .env --apply --deploy`.
+4. Rien à saisir dans Render : le build lit `.env` / `.env.production`. (Optionnel :
+   `RENDER_API_KEY=… npm run env:render -- --from .env --apply --deploy` pour
+   surcharger depuis le tableau de bord.)
 5. Après publication :
    ```bash
    npm run verify:render -- --site https://<site>.onrender.com \

@@ -1,4 +1,12 @@
 import { fileURLToPath, URL } from 'node:url';
+
+// Les variables d'environnement sont fournies soit par le tableau de bord Render,
+// soit par `.env` / `.env.production` (versionnés). Une variable Render laissée
+// vide ne doit pas masquer la valeur du fichier : Vite ne remplit que les clés
+// absentes de `process.env`, donc on retire les VITE_* vides avant son chargement.
+for (const key of Object.keys(process.env)) {
+  if (key.startsWith('VITE_') && process.env[key] === '') delete process.env[key];
+}
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 

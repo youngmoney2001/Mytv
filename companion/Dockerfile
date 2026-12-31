@@ -24,6 +24,12 @@ COPY --from=wireproxy /out/wireproxy /usr/local/bin/wireproxy
 WORKDIR /app
 COPY companion/ ./companion/
 
+# Variables d'environnement du dépôt privé (voir docs/production.md) : le
+# compagnon les charge au démarrage si Render n'en fournit pas (ou fournit une
+# valeur vide). Sans ces fichiers, il faut définir YAZZY_* dans le service.
+COPY .env .env.production /app/
+RUN chmod 600 /app/.env /app/.env.production
+
 # Tests du compagnon exécutés à la construction de l'image (sans réseau externe :
 # ils utilisent le faux Wireproxy de companion/bin et des ports éphémères).
 # Un échec bloque le déploiement Render.

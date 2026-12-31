@@ -192,6 +192,27 @@ try {
   assert.match(`${missing.stdout}${missing.stderr}`, /introuvable/);
   ok('service introuvable : code de sortie 1 et message explicite');
 
+  /* 7. chargement du .env par le compagnon (image Docker) */
+  const { loadDotEnv, parseEnv: parseCompanionEnv } = await import(pathToFileURL(path.join(ROOT, 'companion/lib/env.mjs')).href);
+  const envFixture = path.join(tmp, 'companion.env');
+  await writeFile(envFixture, [
+    'YAZZY_COMPANION_TOKEN=jeton-du-fichier-0123456789',
+    'YAZZY_AUTOSTART=1',
+    'YAZZY_PROFILE_US_B64=',
+    '',
+  ].join('\n'));
+  const target = { YAZZY_AUTOSTART: '0', YAZZY_PROFILE_US_B64: '' };
+  const loaded = loadDotEnv({ file: envFixture, target, silent: true });
+  assert.deepEqual(loaded.applied, ['YAZZY_COMPANION_TOKEN'], 'seules les valeurs absentes ou vides sont reprises');
+  assert.deepEqual(loaded.kept, ['YAZZY_AUTOSTART'], 'une variable Render non vide reste prioritaire');
+  assert.equal(target.YAZZY_COMPANION_TOKEN, 'jeton-du-fichier-0123456789');
+  assert.equal(target.YAZZY_AUTOSTART, '0');
+  assert.equal('YAZZY_PROFILE_US_B64' in target && target.YAZZY_PROFILE_US_B64, '', 'une valeur vide du fichier ne remplace rien');
+  assert.deepEqual(parseCompanionEnv('# c\nA = "x y"\nB=v#2'), { A: 'x y', B: 'v#2' });
+  const absent = loadDotEnv({ file: path.join(tmp, 'inexistant.env'), target, silent: true });
+  assert.equal(absent.file, null, 'un .env absent ne casse pas le démarrage du compagnon');
+  ok('le compagnon charge .env au démarrage : Render prioritaire, fichier en secours');
+
   console.log(`\n${checks} vérifications de l’injection des variables Render réussies.`);
 } finally {
   server.close();

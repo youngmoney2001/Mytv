@@ -38,6 +38,14 @@ import {
 import { ProfileStore } from './lib/profiles.mjs';
 import { relayUrl, fetchJsonViaProxy } from './lib/proxy.mjs';
 import { WireproxyManager } from './lib/process.mjs';
+import { loadDotEnv } from './lib/env.mjs';
+
+// Le `.env` versionné est copié dans l'image (companion/Dockerfile) : il fournit
+// le jeton, les origines autorisées et le profil WireGuard quand le tableau de
+// bord Render ne les définit pas. Une variable Render non vide reste prioritaire.
+loadDotEnv({
+  file: process.env.YAZZY_ENV_FILE || path.resolve(import.meta.dirname, '..', '.env'),
+});
 
 // Render (et la plupart des PaaS) impose le port via $PORT et une écoute 0.0.0.0.
 const PORT = Number(process.env.PORT || process.env.YAZZY_COMPANION_PORT || 8787);
