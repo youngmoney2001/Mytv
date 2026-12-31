@@ -26,10 +26,11 @@
     "docker:down": "docker compose down",
     "test:media": "node scripts/build-media-lib.mjs && node companion/tests/media-catalog.mjs",
     "test:env": "node companion/tests/render-env.mjs",
-    "test:all": "npm run test:tunnel && npm run test:media && npm run test:env",
+    "test:all": "npm run test:tunnel && npm run test:media && npm run test:env && npm run test:nginx",
     "media:check": "node scripts/check-media.mjs",
     "env:render": "node scripts/render-env.mjs",
-    "verify:bundle": "node scripts/check-bundle-secrets.mjs"
+    "verify:bundle": "node scripts/check-bundle-secrets.mjs",
+    "test:nginx": "node companion/tests/nginx-config.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
