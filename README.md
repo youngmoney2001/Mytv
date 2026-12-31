@@ -1,1 +1,84 @@
-# Mytv
+# Yazzy TV
+
+Application web de streaming et de TV construite avec React 19, Vite et TypeScript.
+
+## Fonctionnalités
+
+- **TV en direct gratuite** : 2 112 chaînes générées depuis `iptv-org/iptv`, classées par actualités, cinéma, divertissement, documentaires, musique et jeunesse.
+- **Fluxora Zenix gratuit** : catalogue TV public, films, séries et animés, lecture par iframe sans compte ni clé.
+- **Sport en direct** : 440 chaînes publiques issues d’iptv-org, avec filtres par discipline et par pays, logos et carrousel « À la une » pour les grands rendez-vous.
+- Les logos des catalogues sont enrichis depuis la base publique `iptv-org/database`. Si un logo est absent ou inaccessible, une fallback avec les initiales de la chaîne s’affiche.
+- Le carrousel sportif shadcn/ui Embla présente quatre programmes réels dont le début UTC appartient au 30 décembre 2026, avec photos ESPN, horaires UTC et heures locales ET, lieux et diffuseurs sources. Les pastilles animées remplacent les flèches et le défilement automatique se met en pause au survol ou au focus. Les chaînes sont associées uniquement aux noms exacts des diffuseurs et au pays, sans correspondance approximative.
+- La programmation sportive est un instantané sourcé, pas un calendrier temps réel. La présence d’une chaîne dans le catalogue ne garantit pas la diffusion du match ni son accès depuis votre pays ; le dialogue propose le lien de la source ESPN.
+- **Films, séries et animés** : métadonnées TMDB facultatives (affiches, synopsis, distribution et bandes-annonces).
+- **Vidéos libres** : recherche et catalogue Internet Archive pour trouver de vrais fichiers MP4/WebM sous licence libre ou domaine public.
+- **Sources optionnelles** : compte Xtream Codes générique (`player_api.php`) ou playlists M3U/M3U8 pour les fournisseurs qui en fournissent.
+- Lecteur HLS avec hls.js et lecture native lorsque le navigateur la prend en charge.
+- Saisons et épisodes pour les séries Xtream, radios musicales, favoris, recherche et historique des téléchargements.
+- Téléchargement des fichiers directs MP4/MP3 lorsque le serveur autorise l’accès depuis le navigateur.
+
+## Interface
+
+- Navigation horizontale type service TV, avec navigation mobile dédiée.
+- Identité bleu marine, typographie Inter auto-hébergée et icônes `react-icons` / Lucide.
+- Guide TV avec catégories latérales, recherche, catalogue Fluxora paginé et lignes de chaînes.
+- Hero **À la une** en carousel horizontal automatique : tous les films trending défilent toutes les 5 secondes, avec navigation manuelle et pause au survol ou au focus.
+- Pages chargées paresseusement pour limiter le poids initial.
+
+### Composants shadcn/ui
+
+- La configuration est centralisée dans `components.json`, `tailwind.config.js` et l’alias `@/`.
+- Seules les primitives utiles au produit sont dans `src/components/ui/` : `Button`, `Input`, `Dialog`, `Tabs`, `Card`, `Badge`, `Select`, `Label`, `Slider` et `Carousel`.
+- `DetailDialog` et `PlayerDialog` sont les conteneurs métier ; ils utilisent le `Dialog` shadcn/ui, sans ancienne modale maison. Le composant `Tabs` maison a été supprimé.
+- Tailwind utilise les utilitaires shadcn/ui avec le preflight désactivé pour préserver la feuille CSS existante. Les nouveaux écrans doivent réutiliser ces primitives plutôt que créer des boutons, champs, onglets ou cartes parallèles.
+
+## Configuration et lancement
+
+1. Installer les dépendances :
+
+   ```bash
+   npm install
+   ```
+
+2. Lancer le serveur de développement :
+
+   ```bash
+   npm run dev
+   ```
+
+3. Ouvrir l’adresse indiquée par Vite. Le serveur écoute sur `0.0.0.0:5173`.
+
+**Fluxora Zenix ne demande aucune configuration.** La documentation de `fluxora.sbs` présente le mode Standard comme gratuit (0 €) et ses endpoints publics comme utilisables sans clé. Les endpoints de `fluxora.sbs` sont utilisés directement, sans confondre ce service avec `playfluxora.com` :
+
+- TV : `/api/tv/channels`, puis `/embed/tv/{slug}` ;
+- films, séries et animés : `/api/releases`, puis `/embed/zenix` avec l’ID TMDB ;
+- disponibilité : `/api/embed-player/availability`.
+
+TMDB est facultatif pour les métadonnées. Pour l’activer, créer `.env` à partir de `.env.example` et renseigner `VITE_TMDB_TOKEN`. Ne committe jamais `.env` ni un jeton.
+
+Dans **Paramètres**, un compte Xtream Codes peut être ajouté si ton fournisseur en fournit un (`player_api.php`), ou si tu importes une playlist M3U/M3U8. Cela concerne un compte de fournisseur, pas le lecteur gratuit Zenix. `playfluxora.com`, qui propose des abonnements IPTV distincts, n’est pas confondu avec le lecteur gratuit `fluxora.sbs`.
+
+## Sources et limites
+
+- `src/data/tv.json` et `src/data/sports.json` sont générés depuis `iptv-org/iptv` et embarqués pour fonctionner sans appel API iptv-org au démarrage.
+- Pour régénérer les catalogues :
+
+  ```bash
+  python3 scripts/build-channels-data.py /chemin/vers/iptv/streams src/data
+  ```
+
+- **TMDB ne fournit pas les vidéos** : il fournit des métadonnées et des affiches. Une fiche TMDB ne doit donc pas être présentée comme un lien de lecture.
+- La section **Vidéos libres** utilise l’API Advanced Search et les métadonnées d’Internet Archive. Elle ne retourne un élément lisible que si un fichier MP4/M4V/WebM public et une licence Creative Commons ou domaine public sont présents.
+- Les titres TMDB n’ont pas nécessairement de version libre correspondante. La recherche Archive peut ne rien trouver ; ce n’est pas une erreur TMDB.
+- Fluxora/Zenix fonctionne par iframe externe. Au clic sur un film, Yazzy TV ouvre directement Fluxora dans un nouvel onglet ; un lien **Onglet** reste disponible dans la fiche et le player. Internet Archive n’est affiché qu’en secours si Fluxora confirme son indisponibilité. Il ne fournit pas d’URL de téléchargement direct dans Yazzy TV ; la disponibilité et les sources peuvent changer. Une entrée de catalogue ou une annonce n’est pas une preuve de lecture. Le client réessaie une vérification après HTTP 202, sans considérer `null` comme une absence. Les publicités du service externe ne peuvent pas être bloquées de façon fiable sans risquer de bloquer la lecture.
+- Les flux IPTV publics peuvent être géoblockés, interrompus ou indisponibles. Leur présence dans un catalogue ne garantit pas la lecture dans ton pays.
+- Un serveur de flux, une playlist, Fluxora ou Archive doit être accessible depuis le navigateur et autoriser les requêtes nécessaires.
+- Les flux HLS en direct ne sont pas enregistrés par cette interface. Les téléchargements de fichiers directs dépendent des droits et des restrictions CORS du fournisseur.
+- Utilise uniquement des sources et des contenus pour lesquels tu as les droits.
+
+## Contrôles
+
+```bash
+npm run typecheck
+npm run build
+```
