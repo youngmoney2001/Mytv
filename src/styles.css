@@ -58,10 +58,17 @@ a { color: inherit; text-decoration: none; }
 img { display: block; }
 svg { flex-shrink: 0; }
 ::selection { background: rgba(59, 130, 246, 0.4); }
-::-webkit-scrollbar { width: 9px; height: 9px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #263e59; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #36526f; }
+html { scrollbar-width: thin; scrollbar-color: #4c6f96 transparent; }
+::-webkit-scrollbar { width: 10px; height: 8px; }
+::-webkit-scrollbar-track { border-radius: 999px; background: rgba(7, 17, 31, 0.35); }
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4c6f96, #263e59);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #69a0ff, #36526f); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
 
 /* Navigation principale : en-tête horizontal, comme un service TV. */
 .app { min-height: 100vh; background: var(--bg); }
@@ -254,7 +261,7 @@ svg { flex-shrink: 0; }
 
 /* Shared soft coverflow hero: no rigid card border, just a soft image stage. */
 .featured-carousel {
-  --featured-slide-width: min(72%, 980px);
+  --featured-slide-width: min(92%, 1600px);
   --featured-slide-height: 400px;
   position: relative;
   width: 100%;
@@ -355,17 +362,73 @@ svg { flex-shrink: 0; }
 .featured-media-fallback { flex-direction: column; gap: 12px; padding: 24px; color: #a9c9ff; text-align: center; }
 .featured-media-fallback > svg { font-size: 38px; }
 .featured-media-fallback > span { max-width: 28ch; font-size: 13px; }
-.featured-carousel-controls { position: relative; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 20px 12px; }
-.featured-carousel-arrow { width: 36px; height: 36px; border: 1px solid rgba(182, 210, 255, 0.16); border-radius: 50%; background: rgba(11, 25, 43, 0.7); color: #c4d8f2; }
-.featured-carousel-arrow:hover { border-color: rgba(182, 210, 255, 0.35); background: rgba(59, 130, 246, 0.2); color: #fff; }
-.featured-carousel-dots { display: flex; align-items: center; justify-content: center; gap: 3px; max-width: 62%; overflow-x: auto; padding: 3px; scrollbar-width: none; }
-.featured-carousel-dots::-webkit-scrollbar { display: none; }
-.featured-carousel-dot { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0 2px; }
-.featured-carousel-dot-track { position: relative; display: block; width: 7px; height: 7px; overflow: hidden; border-radius: 999px; background: #42617f; transition: width 0.2s, background 0.2s; }
-.featured-carousel-dot.active .featured-carousel-dot-track { width: 30px; background: rgba(169, 201, 255, 0.28); }
-.featured-carousel-dot-progress { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--accent-hover); transform-origin: left center; animation: featuredDotProgress 5s linear forwards; }
+.featured-carousel-controls { position: relative; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 20px 14px; }
+.featured-carousel-arrow {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(182, 210, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(11, 25, 43, 0.82);
+  color: #d7e5f7;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s, border-color 0.2s, background 0.2s, color 0.2s;
+}
+.featured-carousel-arrow:hover { transform: translateY(-1px); border-color: rgba(105, 160, 255, 0.55); background: rgba(59, 130, 246, 0.24); color: #fff; }
+.featured-carousel-arrow:focus-visible, .featured-carousel-dot:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+.featured-carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: min(62%, 560px);
+  overflow-x: auto;
+  padding: 5px 8px;
+  border: 1px solid rgba(182, 210, 255, 0.13);
+  border-radius: 999px;
+  background: rgba(7, 17, 31, 0.72);
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+  scrollbar-color: #4c6f96 transparent;
+}
+.featured-carousel-dots::-webkit-scrollbar { height: 4px; }
+.featured-carousel-dots::-webkit-scrollbar-track { background: transparent; }
+.featured-carousel-dots::-webkit-scrollbar-thumb { border: 0; background: #4c6f96; }
+.featured-carousel-dot { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0; border-radius: 50%; transition: background 0.2s; }
+.featured-carousel-dot:hover { background: rgba(105, 160, 255, 0.1); }
+.featured-carousel-dot-track {
+  position: relative;
+  display: block;
+  width: 8px;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(169, 201, 255, 0.32);
+  border-radius: 999px;
+  background: #263e59;
+  box-shadow: inset 0 0 0 1px rgba(7, 17, 31, 0.25);
+  transition: width 0.25s, height 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s, transform 0.2s;
+}
+.featured-carousel-dot:hover .featured-carousel-dot-track { transform: scale(1.15); border-color: rgba(105, 160, 255, 0.7); background: #69a0ff; }
+.featured-carousel-dot.active .featured-carousel-dot-track {
+  width: 44px;
+  height: 8px;
+  border-color: rgba(196, 220, 255, 0.65);
+  background: rgba(105, 160, 255, 0.2);
+  box-shadow: 0 0 0 3px rgba(105, 160, 255, 0.08), 0 0 16px rgba(105, 160, 255, 0.2);
+}
+.featured-carousel-dot-progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3b82f6 0%, #69a0ff 58%, #c4dcff 100%);
+  box-shadow: 0 0 10px rgba(105, 160, 255, 0.45);
+  transform-origin: left center;
+  animation: featuredDotProgress 5s linear forwards;
+}
 @keyframes featuredDotProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.featured-carousel-counter { min-width: 42px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
+.featured-carousel-counter { min-width: 42px; color: #b2c2d4; font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
 .featured-loading .state, .featured-error-state .state { min-height: 260px; }
 .featured-error-state { display: flex; flex-direction: column; align-items: center; }
 .featured-error-state > .btn { margin-top: -22px; }
@@ -377,8 +440,19 @@ svg { flex-shrink: 0; }
 .row-title { display: inline-flex; align-items: center; margin: 0; font-size: 18px; font-weight: 720; letter-spacing: -0.35px; }
 .row-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11.5px; }
 .row-link:hover { color: var(--accent-hover); }
-.row-scroller { display: flex; gap: 14px; overflow-x: auto; padding: 2px 0 10px; scroll-behavior: smooth; }
-.row-scroller::-webkit-scrollbar { height: 6px; }
+.row-scroller {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 14px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #4c6f96 rgba(29, 52, 78, 0.35);
+}
+.row-scroller::-webkit-scrollbar { height: 8px; }
+.row-scroller::-webkit-scrollbar-track { background: rgba(29, 52, 78, 0.35); }
+.row-scroller::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #69a0ff, #36526f); background-clip: padding-box; }
+.row-scroller::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #a9c9ff, #4c6f96); background-clip: padding-box; }
 .result-count { color: var(--muted-2); font-size: 11.5px; white-space: nowrap; }
 .load-more { padding-top: 20px; text-align: center; }
 
@@ -834,7 +908,7 @@ svg { flex-shrink: 0; }
 .sport-programs-head h2 { margin: 4px 0 3px; font-size: 18px; line-height: 1.25; letter-spacing: -0.2px; }
 .sport-programs-head p { margin: 0; color: var(--muted-2); font-size: 11px; }
 .sport-programs-head > span { color: var(--muted-2); font-size: 10px; white-space: nowrap; }
-.sport-featured-carousel { --featured-slide-width: min(76%, 980px); padding-top: 8px; }
+.sport-featured-carousel { --featured-slide-width: min(94%, 1500px); padding-top: 8px; }
 .sport-featured-content .featured-hero-copy { width: 66%; }
 .sport-featured-content .featured-hero-title { font-size: clamp(25px, 3vw, 43px); }
 .sport-featured-content .featured-hero-description { -webkit-line-clamp: 2; }
@@ -857,13 +931,13 @@ svg { flex-shrink: 0; }
 .sport-channel-disclaimer { margin: 4px 0 0; line-height: 1.5; }
 
 @media (max-width: 1250px) {
-  .featured-carousel { --featured-slide-width: min(78%, 900px); --featured-slide-height: 380px; }
+  .featured-carousel { --featured-slide-width: min(94%, 1400px); --featured-slide-height: 380px; }
   .featured-carousel-slide { height: var(--featured-slide-height); }
   .featured-hero-copy { width: 68%; padding: 26px; }
 }
 
 @media (max-width: 800px) {
-  .featured-carousel { --featured-slide-width: 88%; --featured-slide-height: 390px; padding-top: 10px; }
+  .featured-carousel { --featured-slide-width: 94%; --featured-slide-height: 390px; padding-top: 10px; }
   .featured-carousel-viewport { padding: 12px 0 24px; }
   .featured-carousel-slide { height: var(--featured-slide-height); }
   .featured-hero-card { border-radius: 22px; }
@@ -873,14 +947,14 @@ svg { flex-shrink: 0; }
   .featured-hero-channel-logos { top: 14px; right: 14px; }
   .featured-carousel-controls { gap: 7px; padding-right: 12px; padding-left: 12px; }
   .featured-carousel-dots { max-width: 58%; }
-  .sport-featured-carousel { --featured-slide-width: 88%; }
+  .sport-featured-carousel { --featured-slide-width: 94%; }
   .sport-featured-content .featured-hero-copy { width: 84%; }
   .sport-programs-head h2 { font-size: 16px; }
   .sport-programs-head p { font-size: 10px; }
 }
 
 @media (max-width: 520px) {
-  .featured-carousel { --featured-slide-width: 92%; --featured-slide-height: 360px; }
+  .featured-carousel { --featured-slide-width: 96%; --featured-slide-height: 360px; }
   .featured-carousel-slide { height: var(--featured-slide-height); }
   .featured-hero-copy { width: 92%; padding: 20px; }
   .featured-hero-eyebrow { margin-bottom: 9px; font-size: 9px; }
@@ -895,7 +969,7 @@ svg { flex-shrink: 0; }
   .featured-carousel-counter { display: none; }
   .featured-carousel-dots { max-width: 72%; }
   .sport-featured-section { margin-bottom: 20px; }
-  .sport-featured-carousel { --featured-slide-width: 92%; }
+  .sport-featured-carousel { --featured-slide-width: 96%; }
   .sport-featured-content .featured-hero-copy { width: 94%; }
   .sport-featured-content .featured-hero-title { font-size: 26px; }
   .sport-programs-head > span { display: none; }
@@ -909,6 +983,8 @@ svg { flex-shrink: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .featured-3d-slide { transition: opacity 0.3s ease; }
-  .featured-carousel-dot-track, .featured-channel-logo-button, .featured-hero-visual-cue { transition: none; }
+  .featured-carousel-arrow, .featured-carousel-dot, .featured-carousel-dot-track, .featured-channel-logo-button, .featured-hero-visual-cue { transition: none; }
+  .featured-carousel-dot:hover .featured-carousel-dot-track { transform: none; }
   .featured-carousel-dot-progress { animation: none; transform: scaleX(1); }
+  .row-scroller { scroll-behavior: auto; }
 }
