@@ -3,14 +3,14 @@ import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  FaBars, FaCog, FaDownload, FaFilm, FaFutbol, FaHome, FaSearch,
+  FaBars, FaCog, FaDownload, FaFilm, FaFutbol, FaGlobeAmericas, FaHome, FaSearch,
   FaMagic, FaMusic, FaPause, FaPlay, FaTimes, FaTv, FaVideo, FaVolumeUp,
 } from 'react-icons/fa';
 import { useStore } from '../lib/store';
 
 export type PageId =
   | 'home' | 'tv' | 'sport' | 'films' | 'series' | 'animes' | 'music'
-  | 'downloads' | 'search' | 'settings';
+  | 'downloads' | 'search' | 'settings' | 'tunnel';
 
 const PRIMARY_NAV: { id: PageId; label: string; icon: typeof FaHome }[] = [
   { id: 'home', label: 'Accueil', icon: FaHome },
@@ -27,6 +27,7 @@ const MOBILE_NAV: { id: PageId; label: string; icon: typeof FaHome }[] = [
   { id: 'tv', label: 'TV', icon: FaTv },
   { id: 'films', label: 'Films', icon: FaFilm },
   { id: 'search', label: 'Recherche', icon: FaSearch },
+  { id: 'tunnel', label: 'Tunnel', icon: FaGlobeAmericas },
   { id: 'settings', label: 'Sources', icon: FaCog },
 ];
 
@@ -40,8 +41,40 @@ interface LayoutProps {
 }
 
 export function Layout({ page, setPage, query, onQueryChange, onSearch, children }: LayoutProps) {
-  const { toast, xtream, downloads, m3u } = useStore();
+  const { toast, xtream, downloads, m3u, tunnel, tunnelStatus, tunnelRunning, tunnelExit } = useStore();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Pastille d'état du tunnel : visible en permanence dans la barre de navigation.
+  const tunnelPill = (() => {
+    if (!tunnelStatus) {
+      return {
+        state: 'off',
+        label: 'Hors ligne',
+        title: 'Compagnon Wireproxy injoignable : aucune lecture possible, Yazzy TV ne bascule pas en direct. Clique pour l’état du tunnel.',
+      };
+    }
+    if (!tunnelRunning) {
+      return {
+        state: 'idle',
+        label: 'Relance…',
+        title: `Tunnel arrêté${tunnelStatus.activeProfile ? ` (profil ${tunnelStatus.activeProfile.name})` : ''} : Yazzy TV le relance automatiquement, aucune bascule en direct.`,
+      };
+    }
+    const country = tunnelExit?.country;
+    const flags: Record<string, string> = { US: '🇺🇸', GB: '🇬🇧', CA: '🇨🇦', DE: '🇩🇪', FR: '🇫🇷', NL: '🇳🇱' };
+    if (country) {
+      return {
+        state: tunnelExit?.us ? 'us' : tunnelExit?.uk ? 'uk' : 'other',
+        label: `${flags[country] ?? '🌍'} ${country}`,
+        title: `Tunnel actif · sortie ${tunnelExit?.countryName || country}${tunnelExit?.ip ? ` (${tunnelExit.ip})` : ''}`,
+      };
+    }
+    return {
+      state: 'on',
+      label: tunnelStatus.activeProfile ? tunnelStatus.activeProfile.country : 'Tunnel',
+      title: `Tunnel actif${tunnelStatus.activeProfile ? ` via ${tunnelStatus.activeProfile.name}` : ''} — sortie non vérifiée`,
+    };
+  })();
 
   const navigate = (next: PageId) => {
     setPage(next);
@@ -89,6 +122,18 @@ export function Layout({ page, setPage, query, onQueryChange, onSearch, children
           <Button className="icon-button download-button" onClick={() => navigate('downloads')} title="Téléchargements" aria-label="Téléchargements" variant="ghost" size="icon" type="button">
             <FaDownload />
             {downloads.length ? <span className="download-count">{downloads.length}</span> : null}
+          </Button>
+          <Button
+            className={`tunnel-pill tunnel-pill-${tunnelPill.state}`}
+            onClick={() => navigate('tunnel')}
+            title={tunnelPill.title}
+            aria-label={`État du tunnel : ${tunnelPill.title}`}
+            variant="ghost"
+            size="unstyled"
+            type="button"
+          >
+            <span className="tunnel-pill-dot" />
+            <span className="tunnel-pill-label">{tunnelPill.label}</span>
           </Button>
           <Button className="icon-button settings-button" onClick={() => navigate('settings')} title="Paramètres" aria-label="Paramètres" variant="ghost" size="icon" type="button">
             <FaCog />

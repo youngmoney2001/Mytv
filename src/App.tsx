@@ -10,6 +10,7 @@ const Music = lazy(() => import('./pages/Music').then((module) => ({ default: mo
 const Downloads = lazy(() => import('./pages/Downloads').then((module) => ({ default: module.Downloads })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then((module) => ({ default: module.SearchPage })));
 const Settings = lazy(() => import('./pages/Settings').then((module) => ({ default: module.Settings })));
+const Tunnel = lazy(() => import('./pages/Tunnel').then((module) => ({ default: module.Tunnel })));
 const DetailDialog = lazy(() => import('./components/DetailDialog').then((module) => ({ default: module.DetailDialog })));
 const PlayerDialog = lazy(() => import('./components/PlayerDialog').then((module) => ({ default: module.PlayerDialog })));
 
@@ -40,7 +41,8 @@ export default function App() {
     case 'music': content = <Music />; break;
     case 'downloads': content = <Downloads />; break;
     case 'search': content = <SearchPage query={query} onQueryChange={setQuery} />; break;
-    case 'settings': content = <Settings />; break;
+    case 'settings': content = <Settings go={navigate} />; break;
+    case 'tunnel': content = <Tunnel go={navigate} />; break;
     default: content = <Home go={navigate} />;
   }
 

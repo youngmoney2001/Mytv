@@ -233,7 +233,7 @@ export function ChannelRow({ channel, index, onClick }: { channel: Channel; inde
         <div className="channel-row-name">{channel.name}</div>
         <div className="channel-row-meta">{channel.source === 'iptv-org' ? 'IPTV gratuit · ' : channel.source === 'fluxora' ? 'Catalogue gratuit · ' : ''}{channel.cat || 'Chaîne TV'}{channel.country ? ` · ${countryName(channel.country)}` : ''}</div>
       </div>
-      <span className="live-label"><span className="live-dot" />Direct</span>
+      <span className="live-label" title="En direct" aria-label="En direct"><span className="live-dot" /></span>
       <Button variant="ghost" size="icon" className={`icon-button favorite-channel ${favorite ? 'on' : ''}`} onClick={() => toggleFavorite(favoriteKey)} aria-label={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} type="button">
         {favorite ? <FaStar /> : <FaRegStar />}
       </Button>

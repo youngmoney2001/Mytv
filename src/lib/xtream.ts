@@ -1,10 +1,12 @@
 import type { XtreamCategory, XtreamSeries, XtreamSeriesInfo, XtreamStream, XtreamVod } from '../types';
+import { tunnelFetch } from './tunnel';
 
 /**
  * Client Xtream Codes générique (API "player_api.php") pour les comptes fournis
  * par un fournisseur. Le lecteur gratuit Fluxora/Zenix utilise ses iframes publiques.
  * Appelé depuis le navigateur : le serveur doit autoriser CORS, sinon utilise une
- * playlist M3U à la place.
+ * playlist M3U à la place. Quand le tunnel États-Unis est actif, les appels
+ * passent par le relais du compagnon (IP de sortie américaine).
  */
 export class XtreamClient {
   readonly server: string;
@@ -27,7 +29,7 @@ export class XtreamClient {
   }
 
   private async call<T>(action = '', params: Record<string, string> = {}): Promise<T> {
-    const res = await fetch(this.apiUrl(action, params));
+    const res = await tunnelFetch(this.apiUrl(action, params));
     if (!res.ok) throw new Error(`Xtream : HTTP ${res.status}`);
     return (await res.json()) as T;
   }

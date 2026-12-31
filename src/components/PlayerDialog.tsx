@@ -3,13 +3,15 @@ import Hls from 'hls.js';
 import { FaDownload, FaExternalLinkAlt, FaPlay, FaTimes, FaExclamationTriangle } from 'react-icons/fa';
 import { useStore } from '../lib/store';
 import { isHls } from '../lib/utils';
+import { isTunnelActive, tunnelUrl } from '../lib/tunnel';
+import { hlsOptions } from '../lib/tunnelLoader';
 import { downloadFile, safeFilename } from '../lib/download';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 export function PlayerDialog() {
-  const { player, closePlayer, notify } = useStore();
+  const { player, closePlayer, notify, tunnelRunning } = useStore();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<'loading' | 'playing' | 'error'>('loading');
   const [message, setMessage] = useState('');
@@ -32,7 +34,9 @@ export function PlayerDialog() {
     setMessage('');
 
     if (isHls(url) && Hls.isSupported()) {
-      hls = new Hls({ enableWorker: true });
+      // Tunnel actif : manifestes, clés et segments passent par le compagnon
+      // (donc par WireGuard) au lieu du réseau du navigateur.
+      hls = new Hls(hlsOptions());
       hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -51,7 +55,7 @@ export function PlayerDialog() {
         hls?.destroy();
       });
     } else {
-      video.src = url;
+      video.src = isTunnelActive() ? tunnelUrl(url) : url;
       const onReady = () => {
         if (cancelled) return;
         setState('playing');
@@ -72,7 +76,7 @@ export function PlayerDialog() {
       video.removeAttribute('src');
       video.load();
     };
-  }, [url, embedUrl]);
+  }, [url, embedUrl, tunnelRunning]);
 
   if (!player || player.type === 'audio') return null;
 
@@ -101,7 +105,6 @@ export function PlayerDialog() {
             <DialogTitle className="modal-title">{player.title}</DialogTitle>
             <DialogDescription className="sr-only">Lecteur externe pour {player.title}</DialogDescription>
             <Badge variant="outline" className="source-tag">Lecteur externe</Badge>
-            {player.isLive ? <span className="live-label"><span className="live-dot" />Direct</span> : null}
             <Button asChild variant="secondary" size="sm" className="btn btn-secondary btn-sm">
               <a href={embedUrl} target="_blank" rel="noopener noreferrer" title="Ouvrir le lecteur externe dans un nouvel onglet"><FaExternalLinkAlt /> Onglet</a>
             </Button>
@@ -123,7 +126,7 @@ export function PlayerDialog() {
             </div>
             <div className="player-bar">
               <span className="player-status">Lecture du lecteur externe</span>
-              <span className="hint player-url" title="Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la pub puis clique Réessayer ou Onglet pour ouvrir le lecteur externe dans un nouvel onglet.">Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la pub puis clique Réessayer ou Onglet pour ouvrir le lecteur externe dans un nouvel onglet.</span>
+              <span className="hint player-note" title="Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la publicité puis clique « Réessayer » ou « Onglet ».">Lecteur externe intégré. S’il ne démarre pas : ferme la publicité, puis « Réessayer » ou « Onglet ».</span>
             </div>
           </div>
         </DialogContent>
@@ -141,7 +144,6 @@ export function PlayerDialog() {
         <div className="modal-head">
           <DialogTitle className="modal-title">{player.title}</DialogTitle>
           <DialogDescription className="sr-only">Lecteur pour {player.title}</DialogDescription>
-          {player.isLive ? <span className="live-label"><span className="live-dot" />Direct</span> : null}
           {!player.isLive ? <Button type="button" variant="secondary" size="sm" className="btn btn-secondary btn-sm" onClick={handleDownload} disabled={busy}><FaDownload /> {busy ? '…' : 'Télécharger'}</Button> : null}
           <DialogClose asChild>
             <Button type="button" variant="ghost" size="icon" className="icon-button" aria-label="Fermer"><FaTimes /></Button>
@@ -155,7 +157,7 @@ export function PlayerDialog() {
           </div>
           <div className="player-bar">
             <span className={`player-status ${state === 'error' ? 'err' : ''}`}>{state === 'playing' ? 'Lecture en cours' : state === 'loading' ? 'Chargement…' : 'Hors ligne'}</span>
-            <span className="hint player-url" title={player.url}>{player.url}</span>
+
           </div>
         </div>
       </DialogContent>

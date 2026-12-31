@@ -576,7 +576,7 @@ html, body, * {
 .player-bar { display: flex; align-items: center; gap: 12px; margin-top: 13px; }
 .player-status { color: var(--muted); font-size: 11.5px; }
 .player-status.err { color: #fca5a5; }
-.player-url { max-width: 55%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-note { max-width: 55%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .detail-hero { position: relative; overflow: hidden; margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--radius); }
 .detail-backdrop { width: 100%; max-height: 360px; object-fit: cover; opacity: 0.42; }
 .detail-fade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--surface) 2%, transparent 75%); }
@@ -623,6 +623,31 @@ html, body, * {
 
 /* Fluxora / Zenix : lecture iframe et catalogues publics */
 .fluxora-media-panel { margin: 0 0 20px; padding: 15px; border: 1px solid rgba(94, 234, 212, 0.25); border-radius: var(--radius); background: rgba(94, 234, 212, 0.045); }
+
+/* Séries : saisons et épisodes complets (TMDB + Fluxora) */
+.episode-browser { margin: 0 0 20px; padding: 15px; border: 1px solid rgba(94, 234, 212, 0.25); border-radius: var(--radius); background: rgba(94, 234, 212, 0.035); }
+.episode-browser-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.episode-browser-head h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; }
+.episode-browser-head .hint { margin: 0; max-width: 60ch; }
+.episode-browser-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.episode-browser-controls .input { min-width: 110px; }
+.episode-browser-summary { margin: 0 0 10px; }
+.episode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.episode-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
+.episode-card-playable { border-color: rgba(94, 234, 212, 0.45); }
+.episode-card-unavailable { opacity: 0.65; }
+.episode-still { aspect-ratio: 16 / 9; background: var(--panel-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.episode-still img { width: 100%; height: 100%; object-fit: cover; }
+.episode-still-fallback { color: var(--muted-2); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+.episode-card-body { display: flex; flex-direction: column; gap: 5px; padding: 9px 10px 10px; }
+.episode-card-title { font-size: 12px; font-weight: 650; line-height: 1.3; }
+.episode-card-meta { font-size: 10px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.05em; }
+.episode-card-overview { margin: 0; font-size: 11px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.episode-card-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; }
+.badge-ok { border-color: rgba(94, 234, 212, 0.55); color: var(--accent-hover); }
+.badge-ko { border-color: rgba(248, 113, 113, 0.55); color: #fca5a5; }
+.spin { animation: spin 0.9s linear infinite; }
+@media (max-width: 640px) { .episode-grid { grid-template-columns: 1fr; } }
 .fluxora-panel-heading { display: flex; align-items: flex-start; gap: 10px; color: var(--live); }
 .fluxora-panel-heading > svg { margin-top: 3px; }
 .fluxora-panel-heading h3 { margin: 0 0 5px; color: var(--text); font-size: 14px; }
@@ -660,6 +685,71 @@ html, body, * {
 .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .connected-source { display: flex; align-items: center; gap: 8px; margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .playlist-list { margin-top: 17px; }
+
+/* Tunnel Wireproxy (sortie États-Unis) */
+.tunnel-settings .hint { line-height: 1.6; }
+
+/* Pastille d'état du tunnel dans la barre de navigation */
+.tunnel-pill { display: inline-flex; height: 30px; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease; }
+.tunnel-pill:hover { border-color: var(--accent); color: var(--text); }
+.tunnel-pill-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--muted-2); }
+.tunnel-pill-us { border-color: rgba(94, 234, 212, 0.45); color: var(--live); }
+.tunnel-pill-us .tunnel-pill-dot { background: var(--live); box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.14); }
+.tunnel-pill-uk { border-color: rgba(105, 160, 255, 0.45); color: var(--accent-hover); }
+.tunnel-pill-uk .tunnel-pill-dot { background: var(--accent-hover); box-shadow: 0 0 0 3px rgba(105, 160, 255, 0.16); }
+.tunnel-pill-on { border-color: var(--line-strong); color: var(--text); }
+.tunnel-pill-on .tunnel-pill-dot { background: var(--gold); box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.16); }
+.tunnel-pill-other { border-color: rgba(245, 196, 81, 0.45); color: var(--gold); }
+.tunnel-pill-other .tunnel-pill-dot { background: var(--gold); }
+.tunnel-pill-off { opacity: 0.75; }
+.tunnel-pill.is-muted .tunnel-pill-dot { background: var(--muted-2); box-shadow: none; }
+
+/* Page État du tunnel */
+.tunnel-page { max-width: 1180px; }
+.tunnel-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.tunnel-hero-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tunnel-hero-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-hover); font-size: 17px; }
+.tunnel-hero-us .tunnel-hero-icon { background: rgba(94, 234, 212, 0.12); color: var(--live); }
+.tunnel-hero-state { font-size: 16px; font-weight: 600; color: var(--text); }
+.tunnel-hero-sub { margin-top: 4px; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.tunnel-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tunnel-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tunnel-metric { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 14px 16px; }
+.tunnel-metric-label { color: var(--muted-2); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+.tunnel-metric-value { color: var(--text); font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.tunnel-metric-value-sm { font-size: 12.5px; font-weight: 500; }
+.tunnel-metric .hint { margin: 0; font-size: 10px; }
+.tunnel-flow { display: grid; gap: 7px; margin: 4px 0 14px; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.link-inline { padding: 0; border: 0; background: none; color: var(--accent-hover); font: inherit; text-decoration: underline; cursor: pointer; }
+.tunnel-state { margin: 2px 0 14px; align-items: flex-start; line-height: 1.5; }
+.tunnel-state-absent { color: var(--gold); }
+.tunnel-state-pret { color: var(--muted); }
+.tunnel-state-actif-hors-us { color: var(--gold); }
+.tunnel-state-actif-inconnu { color: var(--muted); }
+.tunnel-textarea { width: 100%; min-height: 148px; padding: 10px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.55; resize: vertical; }
+.tunnel-textarea-sm { min-height: 66px; }
+.tunnel-file-row { align-items: center; margin-top: 10px; }
+.tunnel-file-row .hint { margin: 0; }
+.tunnel-toggle { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.tunnel-toggle input { margin-top: 2px; accent-color: var(--accent); flex: 0 0 auto; }
+.tunnel-toggle strong { color: var(--text); font-weight: 600; }
+.tunnel-error { margin-top: 13px; align-items: flex-start; color: var(--gold); line-height: 1.6; }
+.tunnel-log { margin-top: 14px; color: var(--muted); font-size: 11px; }
+.tunnel-log summary { cursor: pointer; }
+.tunnel-log pre { max-height: 190px; margin: 8px 0 0; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-deep); white-space: pre-wrap; font-size: 10px; line-height: 1.5; }
+.tunnel-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }
+.tunnel-switch-label { color: var(--muted-2); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+.tunnel-profiles { display: grid; gap: 8px; margin: 0 0 16px; }
+.tunnel-profile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.tunnel-profile.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.tunnel-profile-flag { font-size: 17px; line-height: 1; }
+.tunnel-profile-main { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; font-size: 12px; }
+.tunnel-profile-main .hint { margin: 0; font-size: 10px; overflow-wrap: anywhere; }
+.tunnel-profile-badge { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hover); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.tunnel-advanced { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 11px; }
+.tunnel-advanced summary { cursor: pointer; color: var(--muted); }
+.tunnel-advanced .form-row, .tunnel-advanced .field { margin-top: 12px; }
+.tunnel-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hover); font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* Téléchargements */
 .download-item { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; padding: 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -735,6 +825,12 @@ html, body, * {
   .topbar-actions { gap: 5px; }
   .search-box { width: 170px; }
   .settings-button, .avatar { display: none; }
+  .tunnel-pill { height: 28px; padding: 0 8px; font-size: 10px; }
+  .tunnel-pill-label { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+  .tunnel-metrics { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .tunnel-hero { align-items: flex-start; flex-direction: column; }
+  .tunnel-hero-actions { width: 100%; }
+  .tunnel-hero-actions .btn { flex: 1; justify-content: center; }
   .content { min-height: calc(100vh - 64px); padding: 20px 16px 88px; }
   .content-home { padding: 0 0 88px; }
   .home-page > :not(.featured-carousel) { margin-right: 16px; margin-left: 16px; }
@@ -816,7 +912,7 @@ html, body, * {
   .modal-head { padding: 11px; }
   .modal-body { padding: 12px; }
   .player-bar { align-items: flex-start; flex-direction: column; gap: 5px; }
-  .player-url { max-width: 100%; margin-left: 0; }
+  .player-note { max-width: 100%; margin-left: 0; }
   .download-item .result-count { display: none; }
 }
 
