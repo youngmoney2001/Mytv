@@ -94,7 +94,7 @@ export function PlayerDialog() {
       <Dialog open onOpenChange={(open) => { if (!open) closePlayer(); }}>
         <DialogContent
           className="modal player-modal !z-[110] !gap-0 !p-0"
-          overlayClassName="z-[110]"
+          overlayClassName="modal-overlay z-[110]"
           showCloseButton={false}
         >
           <div className="modal-head">
@@ -110,7 +110,7 @@ export function PlayerDialog() {
               <Button type="button" variant="ghost" size="icon" className="icon-button" aria-label="Fermer"><FaTimes /></Button>
             </DialogClose>
           </div>
-          <div className="modal-body">
+          <div className="modal-body player-modal-body">
             <div className="player-shell fluxora-player-shell">
               {/* La documentation Fluxora déconseille sandbox : il peut bloquer la lecture. */}
               <iframe
@@ -123,7 +123,7 @@ export function PlayerDialog() {
             </div>
             <div className="player-bar">
               <span className="player-status">Lecture du lecteur externe</span>
-              <span className="hint player-url">Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la pub puis clique Réessayer ou Onglet pour ouvrir le lecteur externe dans un nouvel onglet.</span>
+              <span className="hint player-url" title="Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la pub puis clique Réessayer ou Onglet pour ouvrir le lecteur externe dans un nouvel onglet.">Lecture inline dans Yazzy TV. Si le lecteur ne démarre pas, ferme la pub puis clique Réessayer ou Onglet pour ouvrir le lecteur externe dans un nouvel onglet.</span>
             </div>
           </div>
         </DialogContent>
@@ -135,7 +135,7 @@ export function PlayerDialog() {
     <Dialog open onOpenChange={(open) => { if (!open) closePlayer(); }}>
       <DialogContent
         className="modal player-modal !z-[110] !gap-0 !p-0"
-        overlayClassName="z-[110]"
+        overlayClassName="modal-overlay z-[110]"
         showCloseButton={false}
       >
         <div className="modal-head">
@@ -147,15 +147,15 @@ export function PlayerDialog() {
             <Button type="button" variant="ghost" size="icon" className="icon-button" aria-label="Fermer"><FaTimes /></Button>
           </DialogClose>
         </div>
-        <div className="modal-body">
+        <div className="modal-body player-modal-body">
           <div className="player-shell">
-            <video ref={videoRef} controls autoPlay playsInline />
+            <video ref={videoRef} controls={state === 'playing'} autoPlay playsInline />
             {state === 'loading' ? <div className="player-empty"><div><div className="spinner" /><span>Connexion au flux…</span></div></div> : null}
             {state === 'error' ? <div className="player-empty"><div><FaExclamationTriangle className="player-error-icon" /><div className="player-status err">{message || 'Lecture impossible.'}</div></div></div> : null}
           </div>
           <div className="player-bar">
             <span className={`player-status ${state === 'error' ? 'err' : ''}`}>{state === 'playing' ? 'Lecture en cours' : state === 'loading' ? 'Chargement…' : 'Hors ligne'}</span>
-            <span className="hint player-url">{player.url}</span>
+            <span className="hint player-url" title={player.url}>{player.url}</span>
           </div>
         </div>
       </DialogContent>
